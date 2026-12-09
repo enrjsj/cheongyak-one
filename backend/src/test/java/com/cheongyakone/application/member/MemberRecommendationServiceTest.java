@@ -114,6 +114,13 @@ class MemberRecommendationServiceTest {
     }
 
     @Test
+    void explainsHappyHousingWithoutClaimingEligibilityApproval() {
+        var result = recommendWithRanges(SupplyType.HAPPY_HOUSING, null, null);
+        assertThat(result.reasons()).contains("행복주택 공급 조건 일치");
+        assertThat(result.reasons()).noneMatch(reason -> reason.contains("자격 충족") || reason.contains("승인"));
+    }
+
+    @Test
     void areaOnlyExplanationDoesNotClaimPriceMatch() {
         var result = recommendWithRanges(null, null, new BigDecimal("59"));
         assertThat(result.reasons()).contains("공급면적 조건을 충족하는 주택형 있음");

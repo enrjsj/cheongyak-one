@@ -14,7 +14,7 @@ import type { FavoriteChecklistKey } from "./favoritePresentation";
 import { formatChangedAt, formatShortDate, hasExpandedDetails, formatMoveInMonth, optionalPeriod } from "./noticePresentation";
 import type { Application } from "./noticePresentation";
 import type { ReactNode } from "react";
-import { isRentalNotice, noticePriceLabel } from "./noticeSupply";
+import { isHappyHousingNotice, isRentalNotice, noticePriceLabel } from "./noticeSupply";
 
 type Props = {
   detailApplication: Application | null;
@@ -72,7 +72,7 @@ export default function NoticeDetailDialog({ detailApplication, selectedDetail, 
             <div className="detail-grid">
               <div><span>위치</span><strong>{detailApplication.location}</strong></div><div><span>주택 유형</span><strong>{detailApplication.type}</strong></div>
               <div><span>공고일</span><strong>{formatShortDate(detailApplication.noticeDate)}</strong></div><div><span>공급 규모</span><strong>{detailApplication.scale}</strong></div>
-              <div><span>{detailApplication.priceLabel}</span><strong>{detailApplication.price}</strong></div><div><span>당첨 발표</span><strong>{formatShortDate(detailApplication.winnerAnnounceDate)}</strong></div>
+              <div><span>{detailApplication.priceLabel}</span><strong>{detailApplication.price}</strong></div>{isHappyHousingNotice(detailApplication) && <div><span>월 임대료</span><strong>원문 공고 확인</strong></div>}<div><span>당첨 발표</span><strong>{formatShortDate(detailApplication.winnerAnnounceDate)}</strong></div>
             </div>
             {selectedDetail && !detailLoading && !detailError && <NoticeSchedulePanel key={`schedule-${selectedDetail.id}`} notice={selectedDetail} />}
             {selectedDetail && !detailLoading && !detailError && <NoticeQualityPanel notice={selectedDetail} />}
@@ -89,7 +89,7 @@ export default function NoticeDetailDialog({ detailApplication, selectedDetail, 
                   <div><dt>문의처</dt><dd>{selectedDetail.contactPhone ? <a href={`tel:${selectedDetail.contactPhone.replace(/[^0-9+]/g, "")}`}>{selectedDetail.contactPhone}</a> : "공고문 확인"}</dd></div>
                   <div><dt>우편번호</dt><dd>{selectedDetail.postalCode || "공고문 확인"}</dd></div>
                 </dl>
-                {selectedDetail.homepageUrl && <a className="notice-homepage-link" href={selectedDetail.homepageUrl} target="_blank" rel="noreferrer">분양 홈페이지 열기 <Icon name="arrow" /></a>}
+                {selectedDetail.homepageUrl && <a className="notice-homepage-link" href={selectedDetail.homepageUrl} target="_blank" rel="noreferrer">{isRentalNotice(selectedDetail) ? "공급기관 홈페이지 열기" : "분양 홈페이지 열기"} <Icon name="arrow" /></a>}
               </section>
             )}
             {selectedDetail && !detailLoading && !detailError && (selectedDetail.unitTypes?.length ?? 0) > 0 && <NoticeUnitExplorer key={`units-${selectedDetail.id}`} units={selectedDetail.unitTypes!} range={detailUnitRange} priceLabel={noticePriceLabel(selectedDetail)} />}

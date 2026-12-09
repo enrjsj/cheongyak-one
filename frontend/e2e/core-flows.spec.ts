@@ -872,7 +872,7 @@ test("AI 상담은 로그인과 동의 후 실행하고 답변을 안전한 텍�
       noticeSyncedAt: "2026-10-03T00:00:00Z", generatedAt: "2026-10-03T01:00:00Z", disclaimer: "공식 공고문을 확인하세요." } });
   });
   await page.goto("/?notice=1");
-  await expect(page.getByText("로그인 후 이용할 수 있습니다.")).toBeVisible();
+  await expect(page.getByRole("dialog").locator(".ai-consultation")).toHaveCount(0);
   expect(consultations).toBe(0);
   await page.getByRole("dialog").getByLabel("닫기", { exact: true }).click();
   await signup(page);
@@ -1291,13 +1291,31 @@ test("닫힌 알림창의 읽음 응답이 뒤늦게 공고 상세를 열지 않
   await expect(page.getByRole("dialog", { name: "맞춤 청약 알림" })).toBeVisible();
 });
 
-test("AI 미연결 상태는 신청 버튼 없이 준비 안내를 표시한다", async ({ page }) => {
+test("AI 미연결 영역은 숨기고 분양 계산기는 유지한다", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
   await signup(page);
+  const checked = page.waitForResponse(response => response.url().endsWith('/ai-consultations/availability'));
   await page.locator("article").filter({ hasText: "E2E 서울 공공분양" }).getByRole("button", { name: /공고 핵심만 보기/ }).click();
-  await expect(page.getByText("OpenAI 연결 준비 중입니다. 연결 후 상담을 이용할 수 있습니다.")).toBeVisible();
+  await checked;
+  await expect(page.getByRole("dialog").locator(".cash-plan")).toBeVisible();
+  await expect(page.locator(".ai-consultation")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "확인 항목 정리하기" })).toHaveCount(0);
+});
+
+test("AI 연결 확인 중에는 박스를 숨기고 사용 가능 확인 후 표시한다", async ({ page }) => {
+  await mockApi(page);
+  let pending: Route | undefined;
+  await page.route('**/api/v1/members/me/ai-consultations/availability', route => { pending = route; });
+  await page.goto('/');
+  await signup(page);
+  await page.locator('article').filter({ hasText: 'E2E 서울 공공분양' }).getByRole('button', { name: /공고 핵심만 보기/ }).click();
+  await expect.poll(() => Boolean(pending)).toBe(true);
+  await expect(page.locator('.ai-consultation')).toHaveCount(0);
+  await pending!.fulfill({ json: { available: true } });
+  const panel = page.locator('.ai-consultation');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: '확인 항목 정리하기' })).toBeDisabled();
 });
 
 const accountSessions = [

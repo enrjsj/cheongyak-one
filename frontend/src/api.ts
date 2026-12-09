@@ -1,7 +1,7 @@
 // 백엔드 계약을 한곳에서 관리한다. 인증 요청은 아래 공통 요청 함수가 쿠키와 CSRF 헤더를 처리한다.
 export type SourceSystem = "REB_APT" | "REB_OFFICETEL" | "MYHOME_PUBLIC_RENTAL";
 export type HousingCategory = "APARTMENT" | "PUBLIC_RENTAL" | "OFFICETEL";
-export type SupplyType = "SALE" | "PUBLIC_RENTAL";
+export type SupplyType = "SALE" | "PUBLIC_RENTAL" | "HAPPY_HOUSING";
 export type NoticeStatus = "UPCOMING" | "OPEN" | "CLOSED" | "ANNOUNCED";
 export type AiTopic = "ELIGIBILITY" | "CASH" | "SCORE";
 export interface AiUsageDay {
@@ -498,7 +498,7 @@ function apiUrl(path: string): string {
 }
 
 const DEMO_NOTICES: NoticeDetail[] = [
-  { id: 101, sourceSystem: "MYHOME_PUBLIC_RENTAL", housingCategory: "PUBLIC_RENTAL", status: "OPEN", title: "서울 수서 A3블록 행복주택 입주자 모집", regionCode: "서울", address: "서울특별시 강남구 자곡동", noticeDate: "2026-09-02", applyStartDate: "2026-09-07", applyEndDate: "2026-09-12", winnerAnnounceDate: "2026-10-08", totalUnits: 320, housingDetailType: "행복주택", rentType: "공공임대", businessEntityName: "한국토지주택공사", contactPhone: "1600-1004", officialUrl: "https://apply.lh.or.kr", syncedAt: "2026-09-09T08:30:00+09:00" },
+  { id: 101, sourceSystem: "MYHOME_PUBLIC_RENTAL", housingCategory: "PUBLIC_RENTAL", status: "OPEN", title: "서울 수서 A3블록 행복주택 입주자 모집", regionCode: "서울", address: "서울특별시 강남구 자곡동", noticeDate: "2026-09-02", applyStartDate: "2026-09-07", applyEndDate: "2026-09-12", winnerAnnounceDate: "2026-10-08", totalUnits: 320, housingDetailType: "아파트", rentType: "행복주택", businessEntityName: "한국토지주택공사", contactPhone: "1600-1004", officialUrl: "https://apply.lh.or.kr", syncedAt: "2026-09-09T08:30:00+09:00" },
   { id: 102, sourceSystem: "REB_APT", housingCategory: "APARTMENT", status: "OPEN", title: "고덕강일 3단지 공공분양 잔여세대", regionCode: "서울", address: "서울특별시 강동구 강일동", noticeDate: "2026-09-01", applyStartDate: "2026-09-08", applyEndDate: "2026-09-10", winnerAnnounceDate: "2026-09-22", totalUnits: 96, minPrice: 548000000, maxPrice: 612000000, businessEntityName: "서울주택도시공사", officialUrl: "https://www.applyhome.co.kr", syncedAt: "2026-09-09T08:30:00+09:00" },
   { id: 103, sourceSystem: "REB_APT", housingCategory: "APARTMENT", status: "UPCOMING", title: "과천지식정보타운 S-12 신혼희망타운", regionCode: "경기", address: "경기도 과천시 갈현동", noticeDate: "2026-09-05", applyStartDate: "2026-09-14", applyEndDate: "2026-09-16", winnerAnnounceDate: "2026-10-02", totalUnits: 472, minPrice: 590000000, maxPrice: 680000000, housingDetailType: "신혼희망타운", officialUrl: "https://www.applyhome.co.kr", syncedAt: "2026-09-09T08:30:00+09:00" },
   { id: 104, sourceSystem: "REB_OFFICETEL", housingCategory: "OFFICETEL", status: "OPEN", title: "마곡 르웨스트 오피스텔 일반공급", regionCode: "서울", address: "서울특별시 강서구 마곡동", noticeDate: "2026-09-03", applyStartDate: "2026-09-09", applyEndDate: "2026-09-11", winnerAnnounceDate: "2026-09-18", totalUnits: 128, minPrice: 390000000, maxPrice: 520000000, officialUrl: "https://www.applyhome.co.kr", syncedAt: "2026-09-09T08:30:00+09:00" },

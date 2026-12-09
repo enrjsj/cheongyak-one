@@ -6,5 +6,6 @@ package com.cheongyakone.domain.notice;
  */
 public enum SupplyType {
     SALE,
-    PUBLIC_RENTAL
+    PUBLIC_RENTAL,
+    HAPPY_HOUSING
 }

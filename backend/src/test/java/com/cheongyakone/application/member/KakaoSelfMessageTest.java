@@ -23,6 +23,14 @@ class KakaoSelfMessageTest {
         assertThat(message("임대", "APARTMENT", "공공임대", "50000000", null, null, null))
                 .contains("공고 금액: 5000만원부터").doesNotContain("임대보증금", "분양가");
     }
+    @Test void happyHousingKeepsRentalPriceMeaningWithoutChangingTheMessageSchedule() {
+        assertThat(message("행복 모집", "PUBLIC_RENTAL", "행복주택", "25000000", null, null, null))
+                .contains("임대보증금: 2500만원부터", "3일 남았습니다").doesNotContain("분양가:");
+        assertThat(message("행복 모집", "APARTMENT", " 행복주택 ", "25000000", null, null, null))
+                .contains("공고 금액: 2500만원부터").doesNotContain("임대보증금:", "분양가:");
+        assertThat(message("행복주택 인근 분양", "APARTMENT", null, "25000000", null, null, null))
+                .contains("분양가: 2500만원부터");
+    }
     @Test void missingValuesNeverBecomeZeroOrInferredArea() {
         assertThat(message("84형 아파트", "APARTMENT", null, null, null, null, null))
                 .contains("분양가: 공고문 확인", "공급면적: 공고문 확인").doesNotContain("0원", "84㎡", "평)");

@@ -40,7 +40,7 @@ class MyHomeApiGatewayTest {
                   "pblancNm": "서울 행복주택 입주자 모집",
                   "suplyInsttNm": "한국토지주택공사",
                   "houseTyNm": "아파트",
-                  "suplyTyNm": "행복주택",
+                  "suplyTyNm": "  행복주택  ",
                   "rcritPblancDe": "20260810",
                   "przwnerPresnatnDe": "2026-09-20",
                   "refrnc": "1600-1004",

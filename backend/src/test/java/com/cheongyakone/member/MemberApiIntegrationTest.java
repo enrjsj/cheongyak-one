@@ -1063,6 +1063,50 @@ class MemberApiIntegrationTest {
                 .andExpect(jsonPath("$.notifications[0].noticeId").value(fit.getId()));
     }
 
+    @Test
+    void happyHousingConditionsPersistAndMatchSearchRecommendationsAndAlerts() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        var happy = noticeWithProfile("happy-match", "행복 모집", HousingCategory.PUBLIC_RENTAL,
+                NoticeStatus.OPEN, "행복통합전용", today, today.plusDays(10));
+        var other = noticeWithProfile("happy-other", "행복주택 인근 국민임대", HousingCategory.PUBLIC_RENTAL,
+                NoticeStatus.OPEN, "행복통합전용", today, today.plusDays(10));
+        var unknown = noticeWithProfile("happy-unknown", "행복주택", HousingCategory.PUBLIC_RENTAL,
+                NoticeStatus.OPEN, "행복통합전용", today, today.plusDays(10));
+        org.springframework.test.util.ReflectionTestUtils.setField(happy, "rentType", "행복주택");
+        org.springframework.test.util.ReflectionTestUtils.setField(other, "rentType", "국민임대");
+        noticeRepository.saveAllAndFlush(List.of(happy, other, unknown));
+        signup("happy-matching@example.com", "행복조건회원");
+        var session = authenticatedSession(login("happy-matching@example.com", PASSWORD).andReturn());
+        String conditions = """
+                {"region":"행복통합전용","supplyType":"HAPPY_HOUSING","status":"OPEN","sort":"LATEST"}
+                """;
+        mockMvc.perform(authenticated(put("/api/v1/members/me/search-preference"), session)
+                        .contentType(MediaType.APPLICATION_JSON).content(conditions))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.supplyType").value("HAPPY_HOUSING"));
+        mockMvc.perform(get("/api/v1/members/me/search-preference").cookie(session.cookie()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.supplyType").value("HAPPY_HOUSING"));
+        mockMvc.perform(authenticated(post("/api/v1/members/me/saved-search-profiles"), session)
+                        .contentType(MediaType.APPLICATION_JSON).content(conditions.replace("{", "{\"name\":\"행복주택 조건\",")))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.supplyType").value("HAPPY_HOUSING"));
+        mockMvc.perform(get("/api/v1/members/me/saved-search-profiles").cookie(session.cookie()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].supplyType").value("HAPPY_HOUSING"));
+        mockMvc.perform(get("/api/v1/notices").param("region", "행복통합전용").param("supplyType", "HAPPY_HOUSING"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(happy.getId()));
+        mockMvc.perform(get("/api/v1/notices/facets").param("region", "행복통합전용").param("supplyType", "HAPPY_HOUSING"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+        mockMvc.perform(get("/api/v1/members/me/recommendations").cookie(session.cookie()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recommendations.length()").value(1))
+                .andExpect(jsonPath("$.recommendations[0].notice.id").value(happy.getId()))
+                .andExpect(jsonPath("$.recommendations[0].reasons", org.hamcrest.Matchers.hasItem("행복주택 공급 조건 일치")));
+        notificationGenerator.generateMatchingFor(today);
+        notificationGenerator.generateMatchingFor(today);
+        mockMvc.perform(get("/api/v1/members/me/notifications").cookie(session.cookie()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.notifications.length()").value(1))
+                .andExpect(jsonPath("$.notifications[0].noticeId").value(happy.getId()))
+                .andExpect(jsonPath("$.notifications[0].type").value("NEW_MATCHING_NOTICE"));
+    }
+
     private com.cheongyakone.domain.notice.SubscriptionNoticeUnitType matchingUnit(SubscriptionNotice notice, String area, long price) {
         return new com.cheongyakone.domain.notice.SubscriptionNoticeUnitType(notice, area, area,
                 new java.math.BigDecimal(area), 1, 0, 1, java.math.BigDecimal.valueOf(price), Instant.now());
