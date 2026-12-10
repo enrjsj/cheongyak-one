@@ -2544,7 +2544,10 @@ test('현금 계획: 미확인 공급금액은 직접 입력하고 임대·주�
   await expect(panel.getByLabel('계산 기준 공급금액 (원)', { exact: true })).toHaveValue('');
   await expect(panel.getByText(/공고 공급금액 미확인/)).toBeVisible();
   await page.goto('/?notice=2');
-  await expect(page.getByText(/임대 공고는 보증금/)).toBeVisible();
+  const rentalDialog = page.getByRole('dialog', { name: notices[1].title, exact: true });
+  await expect(rentalDialog).toBeVisible();
+  await expect(rentalDialog.locator('.cash-plan')).toHaveCount(0);
+  await expect(rentalDialog.getByRole('button', { name: /현금 계산기로 이동/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '현금 계획 계산', exact: true })).toHaveCount(0);
   await page.unroute('**/api/v1/notices/1'); await page.goto('/?notice=1');
   await expect(page.getByText(/주택형 자료가 없어 계산할 수 없습니다/)).toBeVisible();
