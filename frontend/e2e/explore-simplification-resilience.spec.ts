@@ -35,7 +35,7 @@ for (const width of process.env.IPHONE_TEST ? [320, 390] : [320, 390, 768, 1000,
     await opener.click();
     const dialog = page.getByRole('dialog', { name: '청약 조건 선택' });
     await expect(dialog.getByText(/선택한 조건은 바로 적용/)).toBeVisible();
-    await dialog.getByRole('button', { name: '서울', exact: true }).click();
+    await dialog.getByLabel('지역 필터', { exact: true }).selectOption('서울');
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
     await expect(page.getByRole('button', { name: '지역: 서울 조건 해제', exact: true })).toBeVisible();
@@ -66,7 +66,7 @@ test('선택 조건: 예산·면적 값을 한 번 표시하고 전체 초기화
   await expect.poll(() => new URL(page.url()).search).toBe('');
 });
 
-test('필터 초기화는 검색어·상태를 보존하고 검색어 지우기는 입력 초점을 유지한다', async ({ page }) => {
+test('필터 초기화는 접수 상태까지 해제하고 검색어 지우기는 입력 초점을 유지한다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await setup(page, '/?q=서울&region=서울&status=open&maxArea=84.5');
   await page.getByRole('button', { name: /청약 필터 열기/ }).click();
@@ -75,7 +75,7 @@ test('필터 초기화는 검색어·상태를 보존하고 검색어 지우기�
   await page.keyboard.press('Escape');
   await expect.poll(() => new URL(page.url()).searchParams.has('region')).toBe(false);
   expect(new URL(page.url()).searchParams.get('q')).toBe('서울');
-  expect(new URL(page.url()).searchParams.get('status')).toBe('open');
+  expect(new URL(page.url()).searchParams.has('status')).toBe(false);
   await page.getByRole('button', { name: '검색어 지우기' }).click();
   await expect(page.getByLabel('청약 검색어', { exact: true })).toBeFocused();
   await expect(page.getByLabel('청약 검색어', { exact: true })).toHaveValue('');

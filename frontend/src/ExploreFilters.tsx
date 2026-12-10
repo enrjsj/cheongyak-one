@@ -1,19 +1,23 @@
 import { Icon } from "./Icon";
-import type { SupplyType } from "./api";
+import FilterSelectFields, { type FilterSelectProps } from "./FilterSelectFields";
 
-type Props = {
-  region: string; category: string; supplyType?: SupplyType;
-  regions: string[]; categories: string[]; activeCount: number;
-  onRegion: (value: string) => void; onCategory: (value: string) => void;
-  onSupply: (value?: SupplyType) => void; onMore: () => void;
+type Props = FilterSelectProps & {
+  activeCount: number; minPrice: string; maxPrice: string;
+  onMaxPrice: (value: string) => void; onReset: () => void; onMore: () => void;
 };
 
-export default function ExploreFilters({ region, category, supplyType, regions, categories, activeCount, onRegion, onCategory, onSupply, onMore }: Props) {
+export default function ExploreFilters({ activeCount, minPrice, maxPrice, onMaxPrice, onReset, onMore, ...fields }: Props) {
+  const customPrice = Boolean(minPrice) || !["", "30000", "50000", "100000"].includes(maxPrice);
   return <section className="explore-filters" aria-labelledby="explore-filters-title">
-    <div className="explore-filter-head"><h2 id="explore-filters-title"><Icon name="filter" /> 맞춤 필터</h2></div>
-    <label>지역<select aria-label="목록 지역 필터" value={region} onChange={event => onRegion(event.target.value)}><option value="전체">전국</option>{regions.map(value => <option key={value}>{value}</option>)}</select></label>
-    <label>주택 유형<select aria-label="목록 주택 유형 필터" value={category} onChange={event => onCategory(event.target.value)}><option value="전체">모든 주택 유형</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
-    <label>공급 방식<select aria-label="목록 공급 방식 필터" value={supplyType ?? ""} onChange={event => onSupply(event.target.value as SupplyType || undefined)}><option value="">모든 공급 방식</option><option value="SALE">분양</option><option value="PUBLIC_RENTAL">임대</option><option value="HAPPY_HOUSING">행복주택</option></select></label>
-    <div className="explore-filter-more"><span>예산과 면적도 정해보세요</span><p>나에게 맞는 조건으로 공고를 좁혀볼 수 있어요.</p><button type="button" aria-label={`청약 필터 열기${activeCount > 0 ? ` ${activeCount}개 적용됨` : ""}`} onClick={event => { event.currentTarget.focus({ preventScroll: true }); onMore(); }}>상세 조건 설정 {activeCount > 0 && <b>{activeCount}</b>}<Icon name="arrow" /></button></div>
+    <div className="explore-filter-head"><h2 id="explore-filters-title"><Icon name="filter" /> 청약 조건</h2><button type="button" aria-label="목록 필터 초기화" onClick={onReset}>초기화</button></div>
+    <p className="filter-panel-intro">원하는 조건을 고르면 바로 반영돼요.</p>
+    <FilterSelectFields {...fields} labelPrefix="목록 " />
+    <label className="filter-budget-select">공고 금액 상한<select aria-label="목록 금액 상한 필터" data-active={Boolean(minPrice || maxPrice)} value={customPrice ? "custom" : maxPrice} onChange={event => { if (event.target.value !== "custom") onMaxPrice(event.target.value); }}>
+      <option value="">금액 제한 없음</option><option value="30000">3억원 이하</option><option value="50000">5억원 이하</option><option value="100000">10억원 이하</option>
+      {customPrice && <option value="custom">직접 설정한 금액 범위</option>}
+    </select></label>
+    <p className="filter-budget-help">분양가·임대보증금 등 공고 금액 기준입니다. 월 임대료는 원문에서 확인하세요.</p>
+    <div className="explore-filter-more"><button type="button" aria-label={`청약 필터 열기${activeCount > 0 ? ` ${activeCount}개 적용됨` : ""}`} onClick={event => { event.currentTarget.focus({ preventScroll: true }); onMore(); }}>금액·면적 상세 설정 <Icon name="arrow" /></button><p>금액 범위를 직접 입력하고 조건을 저장할 수 있어요.</p></div>
+    <div className="filter-panel-tip"><b>행복주택도 찾을 수 있어요</b><p>공급 방식에서 행복주택을 선택해 보세요. 임대 전체에도 포함돼요.</p></div>
   </section>;
 }

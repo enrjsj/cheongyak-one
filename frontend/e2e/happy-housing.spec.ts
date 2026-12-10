@@ -40,8 +40,8 @@ for (const width of process.env.IPHONE_TEST ? [390] : [390, 1440]) {
     } else {
       await page.getByRole('button', { name: /청약 필터 열기/ }).click();
       const filter = page.getByRole('dialog', { name: '청약 조건 선택' });
-      await filter.getByRole('button', { name: '행복주택', exact: true }).click();
-      await expect(filter.getByRole('button', { name: '행복주택', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await filter.getByLabel('공급 방식 필터', { exact: true }).selectOption('HAPPY_HOUSING');
+      await expect(filter.getByLabel('공급 방식 필터', { exact: true })).toHaveValue('HAPPY_HOUSING');
       await page.keyboard.press('Escape');
     }
     await expect.poll(() => searches.at(-1)?.searchParams.get('supplyType')).toBe('HAPPY_HOUSING');

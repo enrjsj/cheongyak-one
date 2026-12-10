@@ -2,6 +2,7 @@ import { Icon, type IconName } from "./Icon";
 import NoticeDetailDialog from "./NoticeDetailDialog";
 import NoticeCardOverview from "./NoticeCardOverview";
 import ExploreFilters from "./ExploreFilters";
+import FilterSelectFields from "./FilterSelectFields";
 import { StatusKey, Application, CATEGORY_LABELS, koreaToday, dateValue, daysBetween, formatShortDate, formatChangedAt, weekday, toApplication, noticeAttention } from "./noticePresentation";
 import { FavoriteProgressFilter, FavoriteChecklistKey, FavoriteSortKey, FAVORITE_PROGRESS_LABELS, FAVORITE_PROGRESS_PRIORITY, FAVORITE_APPLICATION_RESULT_LABELS, FAVORITE_APPLICATION_RESULT_PRIORITY, FAVORITE_CHECKLIST_ITEMS, completedChecklistCount, incompleteChecklistLabels, applicationResultFromFilter, resultDueLabel } from "./favoritePresentation";
 import { SourceFreshnessPanel, hasIncompleteUnitTypes } from "./SourceFreshnessPanel";
@@ -1086,7 +1087,7 @@ export default function Home() {
       return deadlineOrder;
     });
   }, [favoriteKeyword, favoriteProgressFilter, favoriteSortKey, favoriteTrackers, filtered, savedOnly]);
-  const activeFilterCount = Number(region !== "전체") + Number(category !== "전체") + Number(Boolean(supplyType)) + Number(Boolean(minPriceManwon || maxPriceManwon)) + Number(Boolean(minArea || maxArea)) + Number(includeClosed);
+  const activeFilterCount = Number(region !== "전체") + Number(category !== "전체") + Number(Boolean(supplyType)) + Number(Boolean(minPriceManwon || maxPriceManwon)) + Number(Boolean(minArea || maxArea)) + Number(includeClosed) + Number(activeStatus !== "all");
   const todayCount = noticeFacets?.endingToday ?? 0;
   const openCount = noticeFacets?.open ?? 0;
   const upcomingCount = noticeFacets?.upcoming ?? 0;
@@ -1139,6 +1140,19 @@ export default function Home() {
     });
   };
   const resetVisible = () => setVisibleCount(6);
+  const resetFilters = () => {
+    setRangeResetVersion(version => version + 1);
+    setRegion("전체"); setCategory("전체"); setSupplyType(undefined);
+    setMinPriceManwon(""); setMaxPriceManwon(""); setMinArea(""); setMaxArea("");
+    setIncludeClosed(false); setActiveStatus("all"); resetVisible();
+  };
+  const filterSelectProps = {
+    region, category, supplyType, status: activeStatus, regions: availableRegions, categories: availableCategories,
+    onRegion: (value: string) => { setRegion(value); resetVisible(); },
+    onCategory: (value: string) => { setCategory(value); resetVisible(); },
+    onSupply: (value?: SupplyType) => { setSupplyType(value); resetVisible(); },
+    onStatus: (value: StatusKey) => { setActiveStatus(value); if (value !== "all") setIncludeClosed(false); resetVisible(); },
+  };
   const resetSearchConditions = () => {
     setSearchUndo({ before: currentSearchState(), after: { query: "", status: "all", includeClosed: false, sort: sortKey } });
     setQuery(""); setDebouncedQuery(""); setRegion("전체"); setCategory("전체");
@@ -1899,7 +1913,7 @@ export default function Home() {
                 {savedOnly && savedNotices.length > 0 && <button className="calendar-button" type="button" onClick={() => setFavoriteCalendarOpen(true)}><Icon name="calendar" /> 전체 일정 보기</button>}
                 {savedOnly && member && savedNotices.length > 0 && <button className="calendar-button" type="button" disabled={!trackerWrites.ready || trackerWrites.pending.size > 0} title="서버에 저장된 기록을 내려받습니다" onClick={downloadFavoriteResults}>내 기록 CSV</button>}
                 {!savedOnly && <button className="search-share-button" type="button" disabled={searchCopy.busy} onClick={() => void copySearchLink()}><Icon name="arrow" /> 검색 공유</button>}
-                {!savedOnly && <button className="filter-button mobile-filter-entry" type="button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setFilterOpen(true); }} aria-label={`청약 필터 열기${activeFilterCount > 0 ? ` ${activeFilterCount}개 적용됨` : ""}`}><Icon name="filter" /> 필터 {activeFilterCount > 0 && <span>{activeFilterCount}</span>}</button>}
+                {!savedOnly && <button className="filter-button mobile-filter-entry" type="button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setFilterOpen(true); }} aria-label={`청약 필터 열기${activeFilterCount > 0 ? ` ${activeFilterCount}개 적용됨` : ""}`}><Icon name="filter" /> 청약 조건 설정 {activeFilterCount > 0 && <span>{activeFilterCount}</span>}</button>}
               </div>
             </div>
             {!savedOnly && <LinkCopyFeedback state={searchCopy} />}
@@ -2104,8 +2118,8 @@ export default function Home() {
           </div>
 
           <aside className="side-column">
-            {!savedOnly && <ExploreFilters region={region} category={category} supplyType={supplyType} regions={availableRegions} categories={availableCategories} activeCount={activeFilterCount}
-              onRegion={value => { setRegion(value); resetVisible(); }} onCategory={value => { setCategory(value); resetVisible(); }} onSupply={value => { setSupplyType(value); resetVisible(); }}
+            {!savedOnly && <ExploreFilters {...filterSelectProps} activeCount={activeFilterCount} minPrice={minPriceManwon} maxPrice={maxPriceManwon}
+              onMaxPrice={value => { setMinPriceManwon(""); setMaxPriceManwon(value); resetVisible(); }} onReset={resetFilters}
               onMore={() => setFilterOpen(true)} />}
         <section className="week-card" aria-label="이번 주 청약 요약">
           <div className="week-card-head">
@@ -2224,13 +2238,13 @@ export default function Home() {
       )}
 
       {filterOpen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFilterOpen(false); }}>
+        <div className="modal-backdrop filter-sheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFilterOpen(false); }}>
           <section ref={filterDialogRef} tabIndex={-1} className="modal filter-modal" role="dialog" aria-modal="true" aria-labelledby="filter-title">
             <div className="modal-head"><div><span>FILTER</span><h2 id="filter-title">청약 조건 선택</h2></div><button type="button" onClick={() => setFilterOpen(false)} aria-label="닫기"><Icon name="close" /></button></div>
+            <div className="filter-modal-scroll">
             <p className="filter-live-help">선택한 조건은 바로 적용돼요. 닫아도 유지되며, 결과보기로 공고 목록에 이동할 수 있어요.</p>
-            <div className="filter-group"><h3>지역</h3><div className="choice-grid">{["전체", ...availableRegions].map((item) => <button className={region === item ? "active" : ""} type="button" aria-pressed={region === item} key={item} onClick={() => { setRegion(item); resetVisible(); }}>{item}</button>)}</div></div>
-            <div className="filter-group"><h3>주택 유형</h3><div className="choice-grid">{["전체", ...availableCategories].map((item) => <button className={category === item ? "active" : ""} type="button" aria-pressed={category === item} key={item} onClick={() => { setCategory(item); resetVisible(); }}>{item}</button>)}</div></div>
-            <div className="filter-group"><h3>공급 방식</h3><div className="choice-grid">{([undefined, "SALE", "PUBLIC_RENTAL", "HAPPY_HOUSING"] as const).map((item) => <button className={supplyType === item ? "active" : ""} type="button" aria-pressed={supplyType === item} key={item ?? "ALL"} onClick={() => { setSupplyType(item); resetVisible(); }}>{item ? SUPPLY_TYPE_LABELS[item] : "전체"}</button>)}</div><p className="price-help">행복주택은 임대 공급에 포함됩니다. 분양은 임대를 제외한 아파트·오피스텔 청약 공고입니다.</p></div>
+            <FilterSelectFields {...filterSelectProps} />
+            <p className="price-help filter-supply-help">행복주택은 임대 공급에 포함됩니다. 분양은 임대를 제외한 아파트·오피스텔 청약 공고입니다.</p>
             <div className="filter-group"><h3>공고 금액 예산 <small>(만원 · 주택형 가격대 기준)</small></h3><RangeFilter presets={[{ label: "3억 이하", min: "", max: "30000" }, { label: "5억 이하", min: "", max: "50000" }, { label: "10억 이하", min: "", max: "100000" }]} key={`price-${rangeResetVersion}`} label="예산" unit="만원" limit={1000000} min={minPriceManwon} max={maxPriceManwon} placeholders={["예: 30000", "예: 60000"]} onInvalid={setPriceInvalid} onChange={(min, max) => { setMinPriceManwon(min); setMaxPriceManwon(max); resetVisible(); }} /><p className="price-help">주택형별 최고 공고 금액이 예산 안에 있는 공고를 보여줍니다. 임대보증금·월 임대료·분양전환 조건은 공식 공고문을 확인하세요. 주택형 정보가 없으면 공고 가격 범위로 확인하며, 가격 미확인 공고는 제외됩니다.</p></div>
             <div className="filter-group"><h3>공급면적 <small>(㎡ · 주택형 기준)</small></h3><RangeFilter presets={[{ label: "60㎡ 이하", min: "", max: "60" }, { label: "85㎡ 이하", min: "", max: "85" }, { label: "100㎡ 이상", min: "100", max: "" }]} key={`area-${rangeResetVersion}`} label="면적" unit="㎡" limit={1000} min={minArea} max={maxArea} placeholders={["예: 59", "예: 84"]} onInvalid={setAreaInvalid} onChange={(min, max) => { setMinArea(min); setMaxArea(max); resetVisible(); }} /><p className="price-help">예산도 지정하면 같은 주택형이 예산과 면적을 모두 만족해야 합니다. 면적 데이터가 없는 공고는 제외됩니다.</p></div>
             <div className="search-preference-box">
@@ -2254,7 +2268,8 @@ export default function Home() {
                 <button className="save-preference-button" type="button" disabled={rangeInvalid} onClick={() => void handleSaveSearchPreference()}>로그인하고 조건 저장</button>
               )}
             </div>
-            <div className="modal-actions"><button className="reset-button" type="button" onClick={() => { setRangeResetVersion(version => version + 1); setRegion("전체"); setCategory("전체"); setSupplyType(undefined); setMinPriceManwon(""); setMaxPriceManwon(""); setMinArea(""); setMaxArea(""); setIncludeClosed(false); resetVisible(); }}>필터 초기화</button><button className="primary-button" type="button" disabled={rangeInvalid} onClick={() => { rememberSearch(); setFilterOpen(false); setSavedOnly(false); window.setTimeout(scrollToResults, 0); }}>{loading || loadRetryPending ? "검색 중 · 결과 화면 보기" : loadError ? "조회 상태 확인하기" : `공고 ${noticeTotal}건 보기`}</button></div>
+            </div>
+            <div className="modal-actions"><button className="reset-button" type="button" onClick={resetFilters}>필터 초기화</button><button className="primary-button" type="button" disabled={rangeInvalid} onClick={() => { rememberSearch(); setFilterOpen(false); setSavedOnly(false); window.setTimeout(scrollToResults, 0); }}>{loading || loadRetryPending ? "검색 중 · 결과 화면 보기" : loadError ? "조회 상태 확인하기" : `공고 ${noticeTotal}건 보기`}</button></div>
           </section>
         </div>
       )}

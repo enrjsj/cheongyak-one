@@ -128,7 +128,7 @@ test("모바일 필터: 결과보기는 스크롤 없이 찾고 닫기와 결과
   const view = dialog.getByRole("button", { name: /공고 .*건 보기/ });
   await expect(view).toBeInViewport();
   await expect.poll(() => dialog.evaluate(element => element.scrollTop)).toBe(0);
-  await dialog.getByRole("button", { name: "서울", exact: true }).click();
+  await dialog.getByLabel("지역 필터", { exact: true }).selectOption("서울");
   const maximum = dialog.getByLabel("면적 최대 (㎡)", { exact: true });
   await maximum.click();
   await maximum.fill("84.5");
