@@ -17,7 +17,9 @@ async function setup(page: Page, path = '/') {
     if (route.request().method() !== 'GET') writes.push(`${route.request().method()} ${url.pathname}`);
     if (url.pathname === '/api/v1/notices') {
       searches.push(url);
-      return route.fulfill({ json: { content: [notice], number: 0, size: 24, totalElements: 1, totalPages: 1 } });
+      const status = url.searchParams.get('status') ?? 'OPEN';
+      const title = `${notice.title} · ${url.searchParams.get('endingToday') === 'true' ? '오늘 마감' : status}`;
+      return route.fulfill({ json: { content: [{ ...notice, status, title }], number: 0, size: 24, totalElements: 1, totalPages: 1 } });
     }
     if (url.pathname.endsWith('/facets')) return route.fulfill({ json: { total: 1, open: 1, upcoming: 1, endingToday: 1 } });
     if (url.pathname.endsWith('/freshness')) return route.fulfill({ json: {} });
@@ -42,7 +44,13 @@ test('B안 PC: 왼쪽 패널에서 공급·금액·접수 상태를 바꾸고 �
   await page.getByLabel('목록 접수 상태 필터', { exact: true }).selectOption('upcoming');
   await expect.poll(() => searches.at(-1)?.searchParams.get('supplyType')).toBe('HAPPY_HOUSING');
   await expect.poll(() => searches.at(-1)?.searchParams.get('maxPrice')).toBe('500000000');
-  await expect.poll(() => searches.at(-1)?.searchParams.get('status')).toBe('UPCOMING');
+  // Status prefetches can finish after the selected query; verify the matching
+  // request and the rendered response instead of assuming request order.
+  await expect.poll(() => searches.some(url => url.searchParams.get('status') === 'UPCOMING'
+    && url.searchParams.get('supplyType') === 'HAPPY_HOUSING'
+    && url.searchParams.get('maxPrice') === '500000000')).toBe(true);
+  await expect(page.locator('#notice-card-971 h3')).toHaveText(`${notice.title} · UPCOMING`);
+  await expect.poll(() => new URL(page.url()).searchParams.get('status')).toBe('upcoming');
   await expect.poll(() => new URL(page.url()).searchParams.get('maxPriceManwon')).toBe('50000');
   await expect(page.getByRole('tab', { name: /오픈 예정/ })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: /청약 필터 열기/ }).click();
@@ -53,7 +61,10 @@ test('B안 PC: 왼쪽 패널에서 공급·금액·접수 상태를 바꾸고 �
   await dialog.getByLabel('접수 상태 필터', { exact: true }).selectOption('today');
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('목록 접수 상태 필터', { exact: true })).toHaveValue('today');
-  await expect.poll(() => searches.at(-1)?.searchParams.get('endingToday')).toBe('true');
+  await expect.poll(() => searches.some(url => url.searchParams.get('endingToday') === 'true'
+    && url.searchParams.get('supplyType') === 'HAPPY_HOUSING'
+    && url.searchParams.get('maxPrice') === '500000000')).toBe(true);
+  await expect(page.locator('#notice-card-971 h3')).toHaveText(`${notice.title} · 오늘 마감`);
   await expect(page.getByRole('tab', { name: /오늘 마감/ })).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]); expect(writes).toEqual([]);
@@ -103,8 +114,13 @@ for (const width of process.env.IPHONE_TEST ? [320, 390] : [320, 390, 768]) {
     const maximum = dialog.getByLabel('면적 최대 (㎡)', { exact: true });
     await maximum.fill('60'); await maximum.press('Enter');
     await expect.poll(() => searches.at(-1)?.searchParams.get('maxArea')).toBe('60');
-    await expect(title).toBeInViewport(); await expect(view).toBeInViewport();
-    expect(await dialog.locator('.filter-modal-scroll').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    // Filling/focusing an input does not guarantee scrolling in every browser.
+    // Exercise the actual scroll container before checking its fixed siblings.
+    const scrollBody = dialog.locator('.filter-modal-scroll');
+    await expect.poll(() => scrollBody.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    await scrollBody.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(() => scrollBody.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(title).toBeInViewport({ ratio: 1 }); await expect(view).toBeInViewport({ ratio: 1 });
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0); await expect(opener).toBeFocused();

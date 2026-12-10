@@ -23,3 +23,5 @@
 - 최종 PR head의 CI 통과 후 main 병합·Vercel/Render 자동 배포 리비전/공개 응답을 확인한다. 결과만을 위한 추가 배포는 하지 않고 릴리스 증거와 완료 보고에 남긴다.
 
 - 최종 로컬 `verify --base 0d55fa2b --scope full --extended`: 자체14개 통과, frontend `tsc: not found` 실패(exit127), Chromium/iPhone/Maven/실제 인증 단계 blocked. 보고서 `.harness/reports/2026-12-10T00-48-48-570Z-19861/report.json`. 독립 정적 리뷰 차단 결함 없음. 앱/테스트 지문은 `.harness/filter-b/source-hashes.json`으로 고정했고 결과 문서만 갱신 후 docs 검사를 별도 실행한다. 최종 PR CI로 보완 검증해야 하며 아직 배포 완료가 아니다.
+
+- CI #373: 프런트 단위234·Chromium349개·iPhone141개 및 나머지6개 작업 통과. 신규 PC1개/iPhone2개 실패는 마지막 요청을 활성 상태 요청으로 가정한 부분(상태별 미리 읽기가 뒤따름)과 입력만으로 자동 스크롤을 가정한 부분이다. 요청 순서 대신 조건이 맞는 요청과 해당 응답 제목의 실제 렌더링·URL·선택 상태를 함께 검증하고, 실제 스크롤 영역/이동/제목·하단 버튼 전체 가시성을 검사하도록 보완했다. 앱 코드는 변경하지 않았으며 최종 수정 head CI 재검증이 필요하다.
