@@ -1327,7 +1327,7 @@ test("지연된 목록: 모바일에서 기다리지 않고 필터를 열어 새
   const dialog = page.getByRole("dialog", { name: "청약 조건 선택" });
   await expect(dialog).toBeVisible();
   const cancelled = page.waitForEvent("requestfailed", request => request === pending[0].request());
-  await dialog.getByRole("button", { name: "부산", exact: true }).click();
+  await dialog.getByLabel("지역 필터", { exact: true }).selectOption("부산");
   await cancelled;
   await expect.poll(() => newConditionRequests).toBeGreaterThan(0);
   await expect.poll(() => new URL(page.url()).searchParams.get("region")).toBe("부산");

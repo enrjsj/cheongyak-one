@@ -206,12 +206,14 @@ for (const width of [320, 390, 1440]) test.describe(`접근성 ${width}px`, () =
     const dialog = page.getByRole('dialog', { name: '청약 조건 선택' });
     await expect(dialog).toHaveAttribute('aria-modal', 'true');
     await expect(dialog).toHaveCSS('opacity', '1');
-    for (const [heading, selected, alternative] of [['지역', '서울', '경기'], ['주택 유형', '아파트', '오피스텔'], ['공급 방식', '분양', '임대']]) {
-      const group = dialog.locator('.filter-group').filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
-      await group.getByRole('button', { name: selected, exact: true }).click();
-      await expect(group.getByRole('button', { name: selected, exact: true })).toHaveAttribute('aria-pressed', 'true');
-      await expect(group.getByRole('button', { name: alternative, exact: true })).toHaveAttribute('aria-pressed', 'false');
-      await expect(group.getByRole('button', { name: '전체', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    for (const [label, selected, alternative, all] of [['지역 필터', '서울', '경기', '전체'], ['주택 유형 필터', '아파트', '오피스텔', '전체'], ['공급 방식 필터', 'SALE', 'PUBLIC_RENTAL', '']]) {
+      const select = dialog.getByRole('combobox', { name: label, exact: true });
+      await select.selectOption(selected);
+      await expect(select).toHaveValue(selected);
+      expect(await select.locator('option:checked').evaluate(option => (option as HTMLOptionElement).value)).toBe(selected);
+      expect(await select.locator('option').evaluateAll((options, values) => options
+        .filter(option => values.includes((option as HTMLOptionElement).value))
+        .map(option => (option as HTMLOptionElement).selected), [alternative, all])).toEqual([false, false]);
     }
     await dialog.getByRole('button', { name: '5억 이하', exact: true }).click();
     await expect(dialog.getByRole('button', { name: '5억 이하', exact: true })).toHaveAttribute('aria-pressed', 'true');

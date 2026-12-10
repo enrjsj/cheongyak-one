@@ -1,0 +1,45 @@
+/* B: a desktop panel and one mobile entry into a scrollable bottom sheet. */
+.explore-filters { padding: 24px 20px; border-color: #dce4f2; border-radius: 18px; box-shadow: 0 4px 18px #24385b05; }
+.explore-filter-head { margin-bottom: 8px; }
+.explore-filter-head h2 { gap: 9px; font-size: 18px; }
+.explore-filter-head .icon { color: var(--blue); width: 22px; height: 22px; }
+.explore-filter-head button { min-height: 44px; padding: 4px; font-size: 13px; text-decoration: none; cursor: pointer; }
+.filter-panel-intro { margin: 0 0 24px; font-size: 12px; color: #59677e; line-height: 1.7; }
+.filter-select-fields { display: grid; gap: 20px; }
+.filter-select-fields > label, .explore-filters > .filter-budget-select { display: grid; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; color: #52617b; }
+.filter-select-fields select, .explore-filters select { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid #d6dfef; border-radius: 9px; background: #fff; color: #24344d; font: inherit; font-size: 15px; }
+.filter-select-fields select[data-active="true"], .explore-filters select[data-active="true"] { border-color: #9bb5ff; background: #f7f9ff; color: #294fb1; }
+.filter-select-fields select:focus-visible, .explore-filters select:focus-visible { outline: 3px solid #b4c8ff; outline-offset: 2px; }
+.explore-filters > .filter-budget-select { margin: 20px 0 0; }
+.filter-budget-help { margin: 9px 0 20px; color: #59677e; font-size: 12px; line-height: 1.7; }
+.explore-filter-more { padding-top: 20px; }
+.explore-filter-more button { min-height: 48px; background: #eff4ff; border-color: #d7e3ff; color: #294fb1; }
+.explore-filter-more p { margin-bottom: 0; line-height: 1.7; }
+.filter-panel-tip { margin-top: 20px; padding: 15px; border-radius: 11px; background: #f4f7fd; color: #415a85; font-size: 12px; line-height: 1.7; }
+.filter-panel-tip p { margin: 6px 0 0; }
+.filter-modal { display: flex; flex-direction: column; width: min(100%, 580px); max-height: min(90dvh, 850px); padding: 0; overflow: hidden; border-radius: 22px; }
+.filter-modal > .modal-head { flex: none; align-items: center; padding: 22px 24px 18px; border-bottom: 1px solid #e5ebf5; background: white; }
+.filter-modal .modal-head > div > span { display: none; }
+.filter-modal .modal-head h2 { font-size: 22px; }
+.filter-modal .modal-head > button { width: 44px; height: 44px; flex-shrink: 0; }
+.filter-modal-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 24px; scrollbar-gutter: stable; }
+.filter-modal .filter-select-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+.filter-modal .filter-live-help { color: #59677e; }
+.filter-modal .filter-supply-help { margin-top: 14px; }
+.filter-modal > .modal-actions { position: static; flex: none; margin: 0; padding: 16px 24px; background: white; border-top: 1px solid #e5ebf5; grid-template-columns: 1fr 2fr; }
+@media (min-width: 1151px) { .content-grid { grid-template-columns: 272px minmax(0, 1fr); gap: 28px; } }
+@media (min-width: 1001px) and (max-width: 1150px) { .content-grid { grid-template-columns: 244px minmax(0, 1fr); } }
+@media (max-width: 1000px) {
+  .section-actions .mobile-filter-entry { order: -2; flex: 1 0 100%; width: 100%; min-height: 48px; padding: 12px 16px; justify-content: center; font-size: 15px; color: #294fb1; background: #eff4ff; border: 1px solid #bbcdf5; border-radius: 10px; }
+  .filter-sheet-backdrop { align-items: end; padding: 0; }
+  .filter-modal { width: 100%; max-height: 90dvh; border-radius: 24px 24px 0 0; }
+  .filter-modal > .modal-actions { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  .filter-modal > .modal-head { padding: 18px 20px 14px; }
+  .filter-modal-scroll { padding: 18px 20px 24px; }
+  .filter-modal .filter-select-fields { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .filter-modal .filter-select-fields select { font-size: 16px; }
+  .filter-modal > .modal-actions { padding-inline: 20px; gap: 10px; }
+  .filter-modal .modal-actions button { font-size: 14px; }
+}

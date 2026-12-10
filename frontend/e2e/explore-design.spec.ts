@@ -61,8 +61,8 @@ test('탐색 개편: 상단 검색과 PC 필터는 같은 조건을 API·URL·�
   await expect.poll(() => new URL(page.url()).searchParams.get('supplyType')).toBe('SALE');
   await page.getByRole('button', { name: /청약 필터 열기/ }).click();
   const dialog = page.getByRole('dialog', { name: '청약 조건 선택' });
-  await expect(dialog.getByRole('button', { name: '서울', exact: true })).toHaveClass('active');
-  await expect(dialog.getByRole('button', { name: '분양', exact: true })).toHaveClass('active');
+  await expect(dialog.getByLabel('지역 필터', { exact: true })).toHaveValue('서울');
+  await expect(dialog.getByLabel('공급 방식 필터', { exact: true })).toHaveValue('SALE');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '검색 조건 전체 초기화', exact: true }).click();
   await expect(page.getByLabel('목록 지역 필터')).toHaveValue('전체');
