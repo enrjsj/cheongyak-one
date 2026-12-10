@@ -82,12 +82,11 @@ export function AiConsultationPanel({ noticeId, signedIn }: { noticeId: number; 
     setBusy(false);
     setError("화면에서 응답 대기를 취소했습니다. 이미 시작된 서버 요청은 완료될 수 있습니다.");
   }
+  // Render only an available feature or an actionable connection error.
+  if (!signedIn || available === false || (available === undefined && !error)) return null;
   return <section className="ai-consultation" aria-labelledby="ai-consultation-title">
     <h3 id="ai-consultation-title">AI 청약 상담</h3>
     <p>공고를 바탕으로 자격·자금·가점의 확인 항목을 정리합니다. 자격 판정이나 당첨 예측은 제공하지 않습니다.</p>
-    {!signedIn ? <p>로그인 후 이용할 수 있습니다.</p> : <>
-      {available === undefined && !error && <p role="status">상담 연결 확인 중…</p>}
-      {available === false && <p role="status">OpenAI 연결 준비 중입니다. 연결 후 상담을 이용할 수 있습니다.</p>}
       {available && <>
         <label>상담 주제
           <select value={topic} disabled={busy || expired} onChange={(event) => { ++copyVersion.current; setTopic(event.target.value as AiTopic); setResult(undefined); setError(""); setCopyStatus(""); }}>
@@ -125,7 +124,6 @@ export function AiConsultationPanel({ noticeId, signedIn }: { noticeId: number; 
         <button type="button" onClick={() => void copyAnswer()}>답변 복사</button>
         {copyStatus && <small role="status">{copyStatus}</small>}
       </div>}
-    </>}
   </section>;
 }
 

@@ -1,4 +1,5 @@
 import { weekday, type Application, type NoticeAttention } from "./noticePresentation";
+import { isHappyHousingNotice } from "./noticeSupply";
 import { Icon } from "./Icon";
 
 /** Listing facts use existing API data only; the source portal is not the supplier. */
@@ -22,7 +23,7 @@ export default function NoticeCardOverview({ item, supplier, attention }: { item
       </div>
     </div>
     <dl className="card-facts">
-      <div className="notice-price"><dt>{item.priceLabel}</dt><dd>{item.price}</dd></div>
+      <div className="notice-price"><dt>{item.priceLabel}</dt><dd>{item.price}{isHappyHousingNotice(item) && <small> · 월 임대료는 원문 확인</small>}</dd></div>
       <div><dt>접수기간</dt><dd>{period}</dd></div>
       <div><dt>지역 · 공급 규모</dt><dd>{item.region} · {item.scale}</dd></div>
     </dl>

@@ -129,6 +129,35 @@ abstract class NoticeMatchingContract extends PersistenceSafetyContract {
     }
 
     @Test @Transactional
+    void happyHousingIsAnExplicitRentalSubsetAcrossSearchFacetsAndMemory() {
+        String region = "행복" + UUID.randomUUID().toString().substring(0, 8);
+        Fixture happy = fixture(region, "모집공고", HousingCategory.PUBLIC_RENTAL, "25000000", null, new String[][]{});
+        Fixture happyApartment = fixture(region, "아파트 모집", HousingCategory.APARTMENT, null, null, new String[][]{});
+        Fixture nationalRental = fixture(region, "행복주택 인근 국민임대", HousingCategory.PUBLIC_RENTAL, null, null, new String[][]{});
+        Fixture missingType = fixture(region, "행복주택", HousingCategory.PUBLIC_RENTAL, null, null, new String[][]{});
+        Fixture titleOnly = fixture(region, "행복주택 같은 분양", HousingCategory.APARTMENT, null, null, new String[][]{});
+        Fixture similarType = fixture(region, "혼합 모집", HousingCategory.PUBLIC_RENTAL, null, null, new String[][]{});
+        org.springframework.test.util.ReflectionTestUtils.setField(happy.notice(), "rentType", "행복주택");
+        org.springframework.test.util.ReflectionTestUtils.setField(happyApartment.notice(), "rentType", " 행복주택 ");
+        org.springframework.test.util.ReflectionTestUtils.setField(nationalRental.notice(), "rentType", "국민임대");
+        org.springframework.test.util.ReflectionTestUtils.setField(titleOnly.notice(), "housingDetailType", "행복주택");
+        org.springframework.test.util.ReflectionTestUtils.setField(similarType.notice(), "rentType", "행복주택 외 기타");
+        entities.flush();
+        var all = List.of(happy, happyApartment, nationalRental, missingType, titleOnly, similarType);
+
+        assertMatches(criteria(region, SupplyType.HAPPY_HOUSING, null, null, null, null), all, happy, happyApartment);
+        assertMatches(criteria(region, SupplyType.PUBLIC_RENTAL, null, null, null, null), all,
+                happy, happyApartment, nationalRental, missingType, similarType);
+        assertMatches(criteria(region, SupplyType.SALE, null, null, null, null), all, titleOnly);
+        assertMatches(new NoticeMatchCriteria(HousingCategory.PUBLIC_RENTAL, SupplyType.HAPPY_HOUSING,
+                region, null, null, null, null), all, happy);
+        // A published minimum deposit may match a ceiling; missing upper bound/area remains unknown.
+        assertMatches(criteria(region, SupplyType.HAPPY_HOUSING, null, "25000000", null, null), all, happy);
+        assertMatches(criteria(region, SupplyType.HAPPY_HOUSING, "25000000", null, null, null), all);
+        assertMatches(criteria(region, SupplyType.HAPPY_HOUSING, null, null, "20", null), all);
+    }
+
+    @Test @Transactional
     void invalidUnitNumbersAreRejectedOnlyForTheFilteredField() {
         String region = "수치" + UUID.randomUUID().toString().substring(0, 8);
         Fixture zeroPrice = fixture(region, "정상 0원", HousingCategory.APARTMENT, "0", "0", new String[][]{{"59", "0"}});

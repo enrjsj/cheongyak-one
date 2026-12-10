@@ -135,7 +135,7 @@ export default function CashPlanCalculator({ notice }: { notice: NoticeDetail })
       {invalid && <p className="cash-field-error" id={`cash-plan-${key}-error`} role="alert">{error}</p>}
     </div>;
   }
-  if (isRentalNotice(notice)) return <section className="cash-plan" aria-label="필요 현금 계산기"><h3>필요 현금 계산기</h3><p>임대 공고는 보증금·월 임대료·전환 조건을 확인해야 하므로 이 분양 대금 계산기를 적용하지 않습니다.</p></section>;
+  if (isRentalNotice(notice)) return null;
   return <section id="cash-plan" className="cash-plan" aria-labelledby="cash-plan-title" tabIndex={-1}>
     <span className="cash-plan-eyebrow">나의 자금 계획</span>
     <h3 id="cash-plan-title">주택형별 필요 현금 계산기</h3>

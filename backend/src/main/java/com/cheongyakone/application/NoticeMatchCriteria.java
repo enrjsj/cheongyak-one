@@ -1,6 +1,7 @@
 package com.cheongyakone.application;
 
 import com.cheongyakone.domain.notice.HousingCategory;
+import com.cheongyakone.domain.notice.NoticeSupply;
 import com.cheongyakone.domain.notice.SubscriptionNotice;
 import com.cheongyakone.domain.notice.SubscriptionNoticeUnitType;
 import com.cheongyakone.domain.notice.SupplyType;
@@ -34,11 +35,14 @@ public record NoticeMatchCriteria(
             if (reversedRange()) return cb.disjunction();
             var predicates = new ArrayList<Predicate>();
             if (category != null) predicates.add(cb.equal(root.get("housingCategory"), category));
+            // Use official supply metadata, never the title or housing description.
+            var happyHousing = cb.equal(cb.trim(cb.coalesce(root.<String>get("rentType"), "")), "행복주택");
             var rental = cb.or(cb.equal(root.get("housingCategory"), HousingCategory.PUBLIC_RENTAL),
-                    cb.like(cb.coalesce(root.<String>get("rentType"), ""), "%임대%"));
+                    cb.like(cb.coalesce(root.<String>get("rentType"), ""), "%임대%"), happyHousing);
             if (supplyType == SupplyType.SALE) predicates.add(cb.and(
                     root.get("housingCategory").in(HousingCategory.APARTMENT, HousingCategory.OFFICETEL), cb.not(rental)));
             if (supplyType == SupplyType.PUBLIC_RENTAL) predicates.add(rental);
+            if (supplyType == SupplyType.HAPPY_HOUSING) predicates.add(happyHousing);
             if (!region.isEmpty()) predicates.add(cb.or(
                     cb.equal(cb.lower(root.get("regionCode")), region),
                     cb.like(cb.lower(root.get("address")), escapeLike(region) + "%", '\\')));
@@ -80,11 +84,13 @@ public record NoticeMatchCriteria(
     public boolean matches(SubscriptionNotice notice, List<SubscriptionNoticeUnitType> units) {
         if (reversedRange()) return false;
         if (category != null && notice.getHousingCategory() != category) return false;
+        boolean happyHousing = NoticeSupply.isHappyHousing(notice.getRentType());
         boolean rental = notice.getHousingCategory() == HousingCategory.PUBLIC_RENTAL
-                || notice.getRentType() != null && notice.getRentType().contains("임대");
+                || NoticeSupply.hasRentalMetadata(notice.getRentType());
         if (supplyType == SupplyType.SALE && (rental || notice.getHousingCategory() != HousingCategory.APARTMENT
                 && notice.getHousingCategory() != HousingCategory.OFFICETEL)) return false;
         if (supplyType == SupplyType.PUBLIC_RENTAL && !rental) return false;
+        if (supplyType == SupplyType.HAPPY_HOUSING && !happyHousing) return false;
         if (!region.isEmpty() && !region.equals(normalize(notice.getRegionCode()))
                 && !normalize(notice.getAddress()).startsWith(region)) return false;
         if (!hasPrice() && !hasArea()) return true;

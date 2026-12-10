@@ -152,7 +152,8 @@ test('공고 정확성: 임대 아파트는 분양가로 오인하지 않고 부
   const dialog = page.getByRole('dialog', { name: rental.title, exact: true });
   await expect(dialog.getByRole('columnheader', { name: '최고 공고 금액', exact: true })).toBeVisible();
   await expect(dialog.getByRole('columnheader', { name: '최고 분양가', exact: true })).toHaveCount(0);
-  await expect(dialog.locator('.cash-plan')).toContainText('이 분양 대금 계산기를 적용하지 않습니다');
+  await expect(dialog.locator('.cash-plan')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /현금 계산기로 이동/ })).toHaveCount(0);
   await expect(dialog.locator('.unit-explorer')).toContainText('임대보증금·월 임대료·분양전환 조건');
   expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 });

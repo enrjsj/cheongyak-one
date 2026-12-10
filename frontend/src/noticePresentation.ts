@@ -1,5 +1,5 @@
 import type { HousingCategory, NoticeSummary, NoticeDetail, NoticeUnitType, NoticeStatus } from "./api";
-import { isRentalNotice, noticePriceLabel } from "./noticeSupply.ts";
+import { isHappyHousingNotice, isRentalNotice, noticePriceLabel } from "./noticeSupply.ts";
 
 export type StatusKey = "all" | "today" | "open" | "upcoming";
 export type StateTone = "mint" | "coral" | "blue" | "purple" | "gray";
@@ -240,7 +240,7 @@ export function toApplication(notice: NoticeSummary): Application {
     : minPrice ? `${publicRental ? "최소 임대보증금" : priceLabel} ${minPrice}부터`
       : maxPrice ? `${priceLabel} 최대 ${maxPrice} · 최소 미확인`
         : `${priceLabel}${priceLabel === "분양가" ? "는" : "은"} 공고문 확인`;
-  const category = CATEGORY_LABELS[notice.housingCategory];
+  const category = isHappyHousingNotice(notice) ? "행복주택" : CATEGORY_LABELS[notice.housingCategory];
   const sourceName = notice.sourceSystem === "MYHOME_PUBLIC_RENTAL" ? "마이홈포털" : "청약홈";
 
   return {

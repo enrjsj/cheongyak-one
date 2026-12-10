@@ -1,5 +1,66 @@
 # 작업 인계
 
+## 배포 CI 보완 (2026-12-10)
+
+- PR #153의 CI #370에서 Chromium 344개 통과, 1개 실패. 숨긴 임대 계산기 안내를 계속 기대하던 기존 core-flows 검사를 수정했다. 임대 상세가 실제 열린 것을 먼저 확인하고 계산기 영역·이동 버튼·계산 버튼 미노출을 검증한다. 앱 동작 변경이나 타임아웃 완화는 없다.
+- 같은 실행의 backend는 Maven Central HTTP429로 parent POM 다운로드 단계에서 실패했다. iPhone·실제 인증·PostgreSQL·하네스·인프라·실데이터 작업은 성공했다. 최종 수정 head에서 CI를 다시 확인하며 이전 실패를 통과로 기록하지 않는다. 로컬 프로젝트 의존성/JDK 미준비 제약은 계속 남는다.
+- 독립 코드 리뷰에서 배포 차단 결함은 발견되지 않았다. 새 행복주택 전용 E2E는 Chromium 대상이며 iPhone 전용 검증으로 간주하지 않는다. 필터 A/B/C 비교 시안은 `.harness/filter-previews/`의 가상 데이터 HTML·1440/390px 캡처로 준비했고 가로 넘침·JS 오류·주요 동작을 확인했다. 제품 UI에는 아직 적용하지 않았다.
+
+## 행복주택·상세 팝업 배포 준비 (2026-12-09)
+
+- 사용자 배포 승인. 원격 main과 로컬 기준은 `f5580e99`로 동일함을 확인했다. 행복주택 공급유형/저장 조건/추천 연결과 임대 계산기·미연결 AI 영역 미노출을 묶어 PR로 반영한다. 필터 UI 3가지 비교 미리보기는 별도 로컬 산출물이며 제품 변경에 포함하지 않는다.
+- 마지막 고정본 로컬 검증은 `.harness/reports/2026-12-09T00-52-19-589Z-11204/report.json`: 자체14개 통과, TypeScript/브라우저/Maven 미준비로 전체 failed/blocked. 이를 통과로 바꾸지 않으며 PR 최종 head의 기존 CI(프런트/브라우저/iPhone/Java 인증/H2/PostgreSQL 등)를 확인한 후 병합한다. 새 변경 없이 전체 로컬 검사를 반복하지 않는다.
+- API 계약/SQL·UI 회귀의 독립 읽기 리뷰 진행. 배포는 GitHub main 연동 Vercel/Render 자동 배포를 사용한다. 원격 배포와 CI 결과는 릴리스 증거 및 완료 보고에 남기며 기록만을 위한 추가 배포는 하지 않는다.
+- 마이홈 인증 오류의 추가 원인: 사용자가 제시한 승인 화면은 단지정보 `HWSPR04/rentalHouseGwList`이며 현재 수집 코드는 모집공고 `HWSPR02/rsdtRcritNtcList`. 사용자는 올바른 모집공고 서비스 활용신청을 진행 중이다. 이번 릴리스는 API 키/운영 설정/수집/공고 삭제/외부 메시지 발송을 포함하지 않는다.
+
+## 상세 팝업의 미사용 기능 미노출 (2026-12-09, 로컬)
+
+- 사용자 첨부 화면 기준 임대 공고의 필요 현금 계산기 미적용 박스와 AI 미연결 안내 박스를 숨겼다. 분양 계산기는 유지한다. AI는 비로그인/가용성 확인 중/미연결이면 숨기고, 사용 가능 시 표시하며 연결 오류의 재시도와 상담 실패 복구는 유지한다.
+- 기존 행복주택 미커밋 변경 보존. single 작업, 컴포넌트2개와 관련 E2E 수정. 순수 분류·계산18개 통과, 화면 회귀 테스트 갱신/추가. React 빌드·브라우저/iPhone·실제 인증 실행은 도구 미준비로 미검증이다. 최종 full --extended는 failed: 자체14개 통과, frontend tsc 부재 실패, 브라우저/backend/auth blocked. 보고서 `.harness/reports/2026-12-09T00-52-19-589Z-11204/report.json`. 검증 후 앱 지문 불변 및 결과 문서만 추가한 docs 검사로 마무리한다.
+- 커밋·푸시·배포 없음. 운영 사이트에 반영되지 않았다. 상세 `docs/tasks/2026-12-09-detail-visibility.md`.
+
+## 마이홈 승인 후 재확인 (2026-12-09 09:15 KST)
+
+- 사용자가 승인 완료 후 오류를 보고했다. 최신 source_sync_execution183/execution1821 (09:12:06~09:12:13 KST)도 HTTP403 / SERVICE_KEY_IS_NOT_REGISTERED_ERROR / returnReasonCode30 / 등록되지 않은 서비스키, 조회·저장0건. 아직 응답 매핑/DB 저장 단계의 오류로 바뀌지 않았다.
+- 공개 freshness에서 MYHOME configured=true/UNAVAILABLE, 실패 시각 일치. Render 환경변수 이름 MYHOME_API_KEY 존재. 최신 live 배포는 12월8일11:30 완료된 기존 f5580e99이며 추가 배포는 확인되지 않는다. 키 값 자체는 조회하지 않았으므로 새 키와 기존 키의 일치 여부를 단정하지 않는다. 같은 키의 승인만 변경된 경우 재배포가 필수인 것은 아니다.
+- 현재 요청 주소는 `https://apis.data.go.kr/1613000/HWSPR02/rsdtRcritNtcList`, serviceKey URI 변수 인코딩 경로 정적 확인. 사용자에게 승인된 API 상세 페이지 주소와 포털 미리보기/API 테스트 응답 코드를 요청했다(인증키/키가 포함된 호출 URL 제외). 서비스 불일치, 공급자 승인 전파, 실제 적용 키 불일치 중 원인을 추가 구분해야 한다.
+- 앱 코드·키·운영 설정 수정, 동기화/삭제/배포 없음. 승인만으로 해결됐다고 기록하지 않는다. 다음 검증은 포털 동일 키 테스트 성공 여부를 확인한 뒤 서버 요청과 비교하는 것이다.
+
+## 마이홈 수집 실패 원인 확인 (2026-12-08 14:01 KST)
+
+- 사용자 관리자 실행 후 source_sync_execution178/179 (execution1781/1782)에서 13:58/13:59 KST FAILED 확인. 두 번 모두 공급자 HTTP403, `OpenAPI_ServiceResponse.cmmMsgHeader.errMsg=SERVICE_KEY_IS_NOT_REGISTERED_ERROR`, `returnReasonCode=30`, `returnAuthMsg=등록되지 않은 서비스키`. 공고 조회·저장0건. Render 로그 필터 조회는 빈 결과였으며 원인 근거는 DB 수집 실행 이력의 저장된 공급자 오류다.
+- `configured=true`는 키 문자열 존재만 확인하므로 활용승인/유효성 검증 성공을 의미하지 않는다. 이번 오류는 앱 관리자 인증401 또는 Render 연결 재인증과 별개이며 외부 API가 키를 거절한 것이다. 잘못된 키/해당 API 미승인/공급자 등록 전파 중 중 하나인지는 값·승인 상태를 확인할 수 없어 확정하지 않았다. 개발용 키 자체가 원인이라고 단정하지 않는다.
+- 단일 분석: 기존 MyHomeApiProperties 키 정규화/디코딩과 gateway의 URI 변수 엄격 인코딩, MYHOME_API_KEY 환경변수 매핑을 정적으로 대조했다. 현재 증거에서 코드 결함은 확인되지 않았으며, 키 승인 문제를 코드 수정으로 해결했다고 주장하지 않는다. 기존 인코딩 단위 테스트는 존재하나 JDK/검증 환경 제약으로 이번에 재실행하지 않았다.
+- 사용자에게 공공데이터포털의 마이홈 API 활용신청 승인 상태 확인 요청. 앞선 화면의 활용사례 등록은 API 활용신청 승인과 별개다. 승인된 해당 서비스 상세의 인증키(Decoding)를 Render MYHOME_API_KEY와 대조하고, 값 변경이 필요한 경우 재배포 후 공급자 인증을 다시 확인해야 한다. 실제 키 값은 채팅·로그·문서로 요청하거나 기록하지 않는다.
+- 읽기 검증: 마이홈0건, REB_APT172/REB_OFFICETEL40건 및 이전 출처별 지문 동일. 삭제 대상 없음. 실패이력은 보존하며 운영 삭제/키 교체/배포를 실행하지 않았다. 공급자 인증 성공 이후의 수집·삭제·재수집 검증은 아직 미완료다.
+
+## 마이홈 테스트 재개 준비·Render 연결 복구 (2026-12-08 13:55 KST)
+
+- 후속 실행 요청에서 출처 한정 관리자 POST를 실제 호출했으나 HTTP401 / AUTHENTICATION_REQUIRED / "로그인이 필요합니다" 반환. 수집 실행은 시작되지 않았다. 사용자의 실행 승인은 있으나 이 도구 연결에는 사이트 관리자 세션이 없다는 접근 제약을 확인했다. 인증 우회나 임의 세션 생성, 전체 동기화로 대체하지 않았다. 13:57 KST freshness 역시 MYHOME configured=true, 최근 SKIPPED/0건이다. 관리자 버튼을 통한 실행이 다음 필수 단계이며 결과 검증·삭제·재수집은 미완료다.
+- Render 연결에서 인증 승인 후 재시도 안내를 받았고, 재시도한 list_workspaces/list_services/env 이름/deploy 조회 성공. 반복 재인증의 원인 자체는 확인되지 않았으며 서버나 공공데이터 인증키 만료로 단정하지 않는다. 기존 사용자 승인 workspace `cheongyak-one` 사용.
+- `MYHOME_API_KEY` 이름 등록 확인. 설정 변경 배포 `dep-dcbmlk0m7kps73cnni5g`는 11:30 KST 완료/live, 배포 revision은 기존 `f5580e99`. 공개 freshness의 MYHOME configured=true, 성공 기록 없음, 최근 SKIPPED 확인. 로컬 행복주택 변경은 아직 미배포.
+- Supabase 읽기 전용 기준선(04:55:52 UTC): 마이홈0건, REB_APT172건, REB_OFFICETEL40건. `md5(string_agg(md5(to_jsonb(n)::text), '' order by id))` 출처별 지문은 APT `642d7917dedb84180e931943dfafdfa5`, OFFICETEL `79439d95ebbfaec5427a31fed0b1dcb6`. 마이홈 최신 source_sync_execution id175/execution_id1761은 12월7일 SKIPPED/0건. 실제 수집 직전 기준선은 다시 확인해야 한다.
+- 공고 삭제는 member_favorite/comparison/notification/recommendation_dismissal 및 change_history/unit_type에 CASCADE된다. 신규 테스트 공고의 회원 참조 존재 여부를 삭제 전 확인하고 광범위 삭제하지 않는다. 실행별 신규 ID와 출처를 확정해야 하며 다른 실행과 겹치면 먼저 식별한다.
+- 현재 도구는 청약한눈 관리자 로그인 세션 또는 출처 한정 수집 실행 수단을 제공하지 않는다. GitHub 기존 scheduled sync는 전체 출처와 알림 생성까지 실행하므로 사용하지 않았다. 사용자가 사이트 **운영 관리 → 공고 동기화 → 공공임대만 재수집**을 실행한 뒤 결과를 확인하는 경로를 안내했다. 승인 범위는 이번 테스트 신규 마이홈 공고만 정리, 키/기존 공고 유지. 수집·삭제·재수집은 아직 미실행.
+- DB/앱 설정·스키마 변경 없음. Supabase skill 적용, 최신 changelog 조회는 작업환경 egress403으로 불가하여 새 플랫폼 기능 구현 없이 표준 PostgreSQL SELECT만 사용했다.
+
+## 마이홈 키 등록 후 테스트 요청 (2026-12-08)
+
+- 사용자는 `MYHOME_API_KEY` 등록 완료를 알렸고 테스트 수집 후 정리 대상으로 **이번 테스트로 새로 수집한 마이홈 공고만**을 명시했다. 키 삭제·기존 공고 전체 삭제·다른 출처 삭제는 승인 대상이 아니다.
+- 11:27 KST 공개 freshness 확인: MYHOME_PUBLIC_RENTAL configured=false/UNAVAILABLE, 최근 시도 12월7일 SKIPPED, savedCount0. 공개 공공임대 목록 totalElements0. 이는 현재 실행 프로세스 기준이며 Render에 저장한 환경변수 존재/값이나 대기 배포를 판정하지 않는다.
+- Render list_workspaces는 UNAUTHORIZED(재연결 필요)로 실패. 환경변수 이름·배포/로그·인증키 실요청 검증 미완료. 공식 Render MCP 문서 조회도 작업환경 egress403으로 불가; 설치/설정 변경 없음.
+- 수집·삭제·재수집·배포·운영 설정 변경을 실행하지 않았다. 현재 새 테스트 데이터도 생성하지 않았다. 로컬 행복주택 구현24파일은 이전 최종 검증본과 동일.
+- 기존 관리자 `POST /api/v1/admin/sync-executions?source=MYHOME_PUBLIC_RENTAL`로 출처 한정 수집이 가능하고 upsert는 sourceSystem+sourceNoticeId 기준이다. 별도 dry-run/실행별 rollback 경로는 없다. Render 재연결 및 키의 실행 프로세스 반영 확인 후, 실행 전 기존 ID 집합과 실행 구간을 기록하고 테스트 수집을 진행한다. 동시 정기수집과 겹치면 시각 차이만으로 삭제 대상을 추정하지 않는다. 삭제 전에 신규 ID·참조관계(관심/알림 등)를 확인하고 기존 회원 데이터를 일괄 cascade 삭제하지 않는다. 이후 재수집 가능 여부를 검증한다.
+
+## 행복주택 탐색 1차 (2026-12-08, 로컬)
+
+- 기준 `f5580e99`, 시작 clean. 행복주택을 별도 공급유형 `HAPPY_HOUSING`으로 추가하고 PC/모바일 필터·URL·최근검색·저장조건·추천·신규알림의 공통 매칭에 연결했다. 공식 `rentType` 정확 일치로 분류하며 제목으로 추정하지 않는다. 임대 전체에 포함, 분양에서 제외한다.
+- 카드/상세에 행복주택과 기존 임대보증금을 표시한다. 월 임대료는 원본 필드·단위가 확인되지 않아 원문 확인으로 안내한다. 행복주택에는 분양 현금 계산기를 적용하지 않는다. 카카오 금액 문구도 임대 의미를 유지하며 발송 방식은 그대로다.
+- 운영 공개 수집 현황 읽기에서 MYHOME_PUBLIC_RENTAL configured=false / UNAVAILABLE / 최근 SKIPPED 확인. `MYHOME_API_KEY` 등록 및 실제 수집 검증이 남았다. 자격심사(소득·자산·계층별 요건), 월 임대료 실금액, 운영 동기화는 이번 범위 밖이다.
+- 백엔드/프런트 별도 worktree 통합. 총괄 정적 리뷰와 diff 검사 완료. 독립 reviewer는 도구 사용량 한도로 완료하지 못했다. 신규 SQL·저장조건·추천·알림 계약 및 PC/모바일 브라우저 회귀 테스트 추가.
+- 통합본 프런트 단위 35파일/234개 최초 통과. 빌드·브라우저·백엔드·실제 인증·PostgreSQL은 아직 미검증: npm 접근 차단, 추가 다운로드 도메인 요청은 published configuration 제한으로 거절됨. Java21 런타임만 있고 JDK 컴파일러가 없으며 Maven 의존성 준비도 미완료다.
+- 최종 `full --extended` 하네스는 **failed**: 자체14개 통과, frontend `tsc: not found` 실패(exit127), Chromium/iPhone·backend·auth는 blocked. 보고서 `.harness/reports/2026-12-08T02-18-13-010Z-2507/report.json`. 검증 직후 전체 지문 동일 확인, 결과 문서만 보충한 후 앱/테스트24파일 동일성 확인 및 docs 하네스 별도 검사. 커밋·푸시·배포, 운영 키/DB 변경·동기화·메시지 발송 없음. 상세: `docs/tasks/2026-12-08-happy-housing.md`.
+
 ## 맞춤청약·사전점검 배포 준비 (2026-11-02)
 
 - 사용자 커밋·푸시·배포 승인. 최신 main `dad539e` 및 최종 검증 앱·테스트·설정470파일 지문 동일 확인.

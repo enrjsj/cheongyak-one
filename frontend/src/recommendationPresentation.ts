@@ -17,7 +17,7 @@ export function recommendationCriteria(preference: MemberSearchPreference | unde
   const criteria = [
     preference.region || "전국",
     preference.housingCategory ? CATEGORY_LABELS[preference.housingCategory] : "전체 주택유형",
-    preference.supplyType === "SALE" ? "분양" : preference.supplyType === "PUBLIC_RENTAL" ? "임대" : "분양·임대",
+    preference.supplyType === "SALE" ? "분양" : preference.supplyType === "PUBLIC_RENTAL" ? "임대" : preference.supplyType === "HAPPY_HOUSING" ? "행복주택" : "분양·임대",
     status,
   ];
   const amount = range(preference.minPriceManwon, preference.maxPriceManwon, value => `${value.toLocaleString("ko-KR")}만원`);

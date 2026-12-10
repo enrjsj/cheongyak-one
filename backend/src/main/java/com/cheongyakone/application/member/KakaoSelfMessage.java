@@ -1,6 +1,7 @@
 package com.cheongyakone.application.member;
 
 import com.cheongyakone.domain.member.NotificationType;
+import com.cheongyakone.domain.notice.NoticeSupply;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.function.Function;
@@ -16,7 +17,7 @@ final class KakaoSelfMessage {
 
     static String format(KakaoSelfStore.Notice notice) {
         String label = "PUBLIC_RENTAL".equals(notice.housingCategory()) ? "임대보증금"
-                : notice.rentType() != null && notice.rentType().contains("임대") ? "공고 금액" : "분양가";
+                : NoticeSupply.hasRentalMetadata(notice.rentType()) ? "공고 금액" : "분양가";
         String price = range(price(notice.minPrice()), price(notice.maxPrice()), KakaoSelfMessage::won);
         BigDecimal minArea = area(notice.minArea()), maxArea = area(notice.maxArea());
         String area = minArea == null || maxArea == null || minArea.compareTo(maxArea) > 0 ? "공고문 확인"

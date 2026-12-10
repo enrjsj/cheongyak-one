@@ -22,7 +22,7 @@ export function checkedSavedProfiles(value: unknown): SavedSearchProfile[] {
       || typeof row.updatedAt !== "string"
       || (row.region != null && typeof row.region !== "string")
       || (row.housingCategory != null && !["APARTMENT", "PUBLIC_RENTAL", "OFFICETEL"].includes(row.housingCategory))
-      || (row.supplyType != null && !["SALE", "PUBLIC_RENTAL"].includes(row.supplyType))
+      || (row.supplyType != null && !["SALE", "PUBLIC_RENTAL", "HAPPY_HOUSING"].includes(row.supplyType))
       || !["ALL", "TODAY", "OPEN", "UPCOMING"].includes(row.status)
       || !["LATEST", "DEADLINE", "APPLY_START", "WINNER_ANNOUNCEMENT", "PRICE_ASC", "SUPPLY_DESC"].includes(row.sort)) {
       throw new Error("저장 조건 목록을 확인하지 못했습니다.");

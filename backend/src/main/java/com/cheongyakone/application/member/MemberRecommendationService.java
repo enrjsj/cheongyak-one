@@ -161,6 +161,7 @@ public class MemberRecommendationService {
             reasons.add(switch (preference.getSupplyType()) {
                 case SALE -> "분양 공급 조건 일치";
                 case PUBLIC_RENTAL -> "임대 공급 조건 일치";
+                case HAPPY_HOUSING -> "행복주택 공급 조건 일치";
             });
         }
         boolean hasPrice = preference.getMinPriceManwon() != null || preference.getMaxPriceManwon() != null;

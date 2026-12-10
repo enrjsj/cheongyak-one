@@ -5,7 +5,7 @@ import { areaSearchValue } from "./rangeFilterTools.ts";
 export type NoticeSortKey = "LATEST" | "DEADLINE" | "APPLY_START" | "WINNER_ANNOUNCEMENT" | "PRICE_ASC" | "SUPPLY_DESC";
 export type NoticeFilterStatus = "all" | "today" | "open" | "upcoming";
 export type NoticeFilterCategory = "APARTMENT" | "PUBLIC_RENTAL" | "OFFICETEL";
-export type NoticeFilterSupplyType = "SALE" | "PUBLIC_RENTAL";
+export type NoticeFilterSupplyType = "SALE" | "PUBLIC_RENTAL" | "HAPPY_HOUSING";
 
 export interface NoticeSearchState {
   query: string;
@@ -72,7 +72,7 @@ export function noticeSearchStateFromSearch(search: string): NoticeSearchState {
     category: (["APARTMENT", "PUBLIC_RENTAL", "OFFICETEL"] as const).includes(categoryValue as NoticeFilterCategory)
       ? categoryValue as NoticeFilterCategory
       : undefined,
-    supplyType: (["SALE", "PUBLIC_RENTAL"] as const).includes(supplyTypeValue as NoticeFilterSupplyType)
+    supplyType: (["SALE", "PUBLIC_RENTAL", "HAPPY_HOUSING"] as const).includes(supplyTypeValue as NoticeFilterSupplyType)
       ? supplyTypeValue as NoticeFilterSupplyType
       : undefined,
     ...(minPriceManwon ? { minPriceManwon } : {}),
@@ -117,7 +117,7 @@ function normalizeNoticeSearchState(value: unknown): NoticeSearchState | undefin
   if (state.sort !== undefined && !isNoticeSortKey(state.sort)) return undefined;
   const status = ["all", "today", "open", "upcoming"].includes(state.status ?? "") ? state.status as NoticeFilterStatus : "all";
   const category = ["APARTMENT", "PUBLIC_RENTAL", "OFFICETEL"].includes(state.category ?? "") ? state.category as NoticeFilterCategory : undefined;
-  const supplyType = ["SALE", "PUBLIC_RENTAL"].includes(state.supplyType ?? "") ? state.supplyType as NoticeFilterSupplyType : undefined;
+  const supplyType = ["SALE", "PUBLIC_RENTAL", "HAPPY_HOUSING"].includes(state.supplyType ?? "") ? state.supplyType as NoticeFilterSupplyType : undefined;
   const minPriceManwon = typeof state.minPriceManwon === "number" && Number.isSafeInteger(state.minPriceManwon) && state.minPriceManwon > 0 ? state.minPriceManwon : undefined;
   const maxPriceManwon = typeof state.maxPriceManwon === "number" && Number.isSafeInteger(state.maxPriceManwon) && state.maxPriceManwon > 0 ? state.maxPriceManwon : undefined;
   const minArea = typeof state.minArea === "number" ? areaSearchValue(String(state.minArea)) : undefined;
