@@ -31,24 +31,26 @@
 .explore-top-filters .section-kicker { display: none; }
 .explore-top-filters .section-head h2 { font-size: 18px; }
 .explore-top-filters .result-summary { margin-top: 6px; color: #697489; }
-.explore-top-filters .application-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
-.explore-top-filters .application-card { min-width: 0; display: flex; flex-direction: column; padding: 18px 22px 12px; border-radius: 14px; }
-.explore-top-filters .card-topline { margin-bottom: 8px; }
+.explore-top-filters .application-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 12px; }
+.explore-top-filters .application-card { min-width: 0; display: flex; flex-direction: column; padding: 14px 18px 10px; border-radius: 14px; }
+.explore-top-filters .card-topline { margin-bottom: 6px; }
 .explore-top-filters .notice-symbol { display: none; }
-.explore-top-filters .card-main { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-bottom: 12px; }
+.explore-top-filters .card-main { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 6px 0 10px; }
+.explore-top-filters .notice-identity { flex: none; }
 .explore-top-filters .notice-identity > div { display: flex; flex-direction: column; width: 100%; }
 .explore-top-filters .card-main h3 { order: -1; font-size: 18px; line-height: 1.5; margin: 0 0 6px; }
 .explore-top-filters .notice-provider { font-size: 12px; margin-bottom: 4px; }
 .explore-top-filters .location { font-size: 12px; }
-.explore-top-filters .notice-countdown { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 6px 10px; min-width: 0; padding: 8px 10px; text-align: left; border-radius: 8px; }
+/* Reset the old horizontal 166px flex basis: in a column it became a fixed height. */
+.explore-top-filters .notice-countdown { flex: 0 0 auto; align-self: flex-start; width: auto; max-width: 100%; min-height: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 4px 8px; min-width: 0; padding: 5px 8px; text-align: left; border-radius: 6px; line-height: 1.5; }
 .explore-top-filters .notice-countdown span, .explore-top-filters .notice-countdown time { margin: 0; font-size: 11px; }
 .explore-top-filters .notice-countdown strong { font-size: 13px; margin: 0; }
-.explore-top-filters .card-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 0; }
+.explore-top-filters .card-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 0; }
 .explore-top-filters .card-facts > div { display: block; }
 .explore-top-filters .card-facts > div:last-child { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; }
 .explore-top-filters .card-facts dt { font-size: 11px; margin-bottom: 4px; }
 .explore-top-filters .card-facts dd { font-size: 13px; }
-.explore-top-filters .card-actions { margin-top: auto; padding-top: 10px; flex-wrap: wrap; }
+.explore-top-filters .card-actions { margin-top: auto; padding-top: 6px; flex-wrap: wrap; }
 @media (max-width: 1000px) {
   .explore-top-filters .side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -72,7 +74,7 @@
   .explore-top-filters .section-head { flex-wrap: wrap; }
   .explore-top-filters .section-actions { justify-content: flex-start; }
   .explore-top-filters .application-list, .explore-top-filters .side-column { grid-template-columns: minmax(0, 1fr); }
-  .explore-top-filters .application-card { padding: 16px 16px 10px; }
+  .explore-top-filters .application-card { padding: 12px 14px 8px; }
   .explore-top-filters .card-main h3 { font-size: 17px; }
   .explore-top-filters .card-facts dd { font-size: 12px; }
 }
