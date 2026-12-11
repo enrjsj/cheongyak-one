@@ -1784,7 +1784,7 @@ export default function Home() {
   }, [qualOpen, qualStep, qualificationDialogRef]);
 
   return (
-    <main className="explore-app">
+    <main className={`explore-app ${savedOnly ? "saved-view" : "explore-top-filters"}`}>
       <a className="skip-link" href="#applications">공고 목록으로 건너뛰기</a>
       {!online && <section className="connection-banner" role="status" aria-label="오프라인 안내">
         <strong>인터넷 연결이 끊겼어요.</strong>
@@ -1840,9 +1840,9 @@ export default function Home() {
 
       <section className="hero" id="top">
         <div className="hero-copy">
-          <div className="eyebrow"><span></span> 나의 다음 집을 찾는 곳</div>
-          <h1>새로운 시작, <em>나에게 맞는 집.</em></h1>
-          <p>분양부터 공공임대까지. 원하는 지역의 청약을 한눈에 살펴보세요.</p>
+          <div className="eyebrow"><span></span> 나에게 맞는 집을 찾는 시작</div>
+          <h1>좋은 청약, 더 쉽게 찾아보세요.</h1>
+          <p>지역과 조건을 고르면, 필요한 공고만 한눈에 모아드려요.</p>
           <form className="search-box" role="search" onSubmit={submitSearch}>
             <label className="search-field">
               <Icon name="search" />
@@ -1861,19 +1861,37 @@ export default function Home() {
               <button className="recent-searches-clear" type="button" onClick={clearRecentSearches}>지우기</button>
             </div>
           )}
+            {!savedOnly && <ExploreFilters {...filterSelectProps} activeCount={activeFilterCount} minPrice={minPriceManwon} maxPrice={maxPriceManwon}
+              onMaxPrice={value => { setMinPriceManwon(""); setMaxPriceManwon(value); resetVisible(); }} onReset={resetFilters}
+              onMore={() => setFilterOpen(true)}>
+            {!savedOnly && removableConditions.length > 0 && (
+              <div className="filter-removal-controls" role="group" aria-label="검색 조건 해제">
+                <span className="filter-selection-label">선택한 조건</span>
+                {removableConditions.map(condition => <button key={condition.key} type="button" aria-label={`${condition.label} 조건 해제`} onClick={() => {
+                  document.getElementById("applications")?.focus({ preventScroll: true });
+                  const before = currentSearchState();
+                  setSearchUndo({ before, after: { ...before, ...conditionResets[condition.key] } });
+                  condition.clear(); resetVisible();
+                }}>{condition.label} ×</button>)}
+                <button type="button" onClick={() => {
+                  document.getElementById("applications")?.focus({ preventScroll: true });
+                  resetSearchConditions();
+                }}>검색 조건 전체 초기화</button>
+              </div>
+            )}
+            </ExploreFilters>}
+
         </div>
-
-
       </section>
 
       <section className="dashboard" id="applications" tabIndex={-1} aria-label="청약 검색 결과">
-        <div className="status-tabs" role="tablist" aria-label="청약 상태" {...statusTabProps}>
+        {savedOnly && <div className="status-tabs" role="tablist" aria-label="청약 상태" {...statusTabProps}>
           {statuses.map((status) => (
             <button className={!savedOnly && activeStatus === status.key ? "selected" : ""} type="button" role="tab" aria-selected={!savedOnly && activeStatus === status.key} key={status.key} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setActiveStatus(status.key); if (status.key !== "all") setIncludeClosed(false); setSavedOnly(false); setFavoriteProgressFilter("ALL"); resetVisible(); scrollToResults(true); }}>
               <span className={`tab-icon ${status.tone}`} aria-hidden="true"><Icon name={status.icon} /></span><span><span className="status-tab-label">{status.label}</span><b>{facetsUnavailable ? "–" : status.count}</b></span>
             </button>
           ))}
-        </div>
+        </div>}
 
         {facetsError && <div className="facets-error" role="status">
           <span>청약 건수를 불러오지 못했어요. 공고 목록은 계속 확인할 수 있어요.</span>
@@ -1885,7 +1903,7 @@ export default function Home() {
             <div className="section-head">
               <div>
                 <span className="section-kicker">{savedOnly ? "나의 청약 보관함" : "FIND YOUR NEXT HOME"}</span>
-                <h2>{savedOnly ? "관심 청약" : "지금 확인할 청약"}</h2>
+                <h2>{savedOnly ? "관심 청약" : "모집공고"}</h2>
                 <p className="result-summary" aria-live="polite">{loading ? "실제 공고를 불러오는 중" : savedOnly && (favoriteKeyword.trim() || favoriteProgressFilter !== "ALL") ? `불러온 ${notices.length}건 중 조건에 맞는 공고 ${visible.length}건` : `${includeClosed && activeStatus === "all" ? "마감 공고를 포함한" : "조건에 맞는"} 공고 ${noticeTotal}건`}</p>
               </div>
               <div className="section-actions">
@@ -1913,26 +1931,11 @@ export default function Home() {
                 {savedOnly && savedNotices.length > 0 && <button className="calendar-button" type="button" onClick={() => setFavoriteCalendarOpen(true)}><Icon name="calendar" /> 전체 일정 보기</button>}
                 {savedOnly && member && savedNotices.length > 0 && <button className="calendar-button" type="button" disabled={!trackerWrites.ready || trackerWrites.pending.size > 0} title="서버에 저장된 기록을 내려받습니다" onClick={downloadFavoriteResults}>내 기록 CSV</button>}
                 {!savedOnly && <button className="search-share-button" type="button" disabled={searchCopy.busy} onClick={() => void copySearchLink()}><Icon name="arrow" /> 검색 공유</button>}
-                {!savedOnly && <button className="filter-button mobile-filter-entry" type="button" onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setFilterOpen(true); }} aria-label={`청약 필터 열기${activeFilterCount > 0 ? ` ${activeFilterCount}개 적용됨` : ""}`}><Icon name="filter" /> 청약 조건 설정 {activeFilterCount > 0 && <span>{activeFilterCount}</span>}</button>}
+
               </div>
             </div>
             {!savedOnly && <LinkCopyFeedback state={searchCopy} />}
             {savedOnly && <div className="favorite-view-context"><p>일반 검색 조건과 관계없이 저장한 공고를 보여드려요. 마감된 공고도 포함됩니다.</p><button type="button" onClick={() => { setSavedOnly(false); resetVisible(); scrollToResults(); }}>공고 탐색으로 돌아가기</button></div>}
-            {!savedOnly && removableConditions.length > 0 && (
-              <div className="filter-removal-controls" role="group" aria-label="검색 조건 해제">
-                <span className="filter-selection-label">선택한 조건</span>
-                {removableConditions.map(condition => <button key={condition.key} type="button" aria-label={`${condition.label} 조건 해제`} onClick={() => {
-                  document.getElementById("applications")?.focus({ preventScroll: true });
-                  const before = currentSearchState();
-                  setSearchUndo({ before, after: { ...before, ...conditionResets[condition.key] } });
-                  condition.clear(); resetVisible();
-                }}>{condition.label} ×</button>)}
-                <button type="button" onClick={() => {
-                  document.getElementById("applications")?.focus({ preventScroll: true });
-                  resetSearchConditions();
-                }}>검색 조건 전체 초기화</button>
-              </div>
-            )}
             {!savedOnly && searchUndo && (
               <div className="search-undo">
                 <p role="status">검색 조건을 해제했습니다. 직전 조건으로 되돌릴 수 있습니다.</p>
@@ -2118,9 +2121,6 @@ export default function Home() {
           </div>
 
           <aside className="side-column">
-            {!savedOnly && <ExploreFilters {...filterSelectProps} activeCount={activeFilterCount} minPrice={minPriceManwon} maxPrice={maxPriceManwon}
-              onMaxPrice={value => { setMinPriceManwon(""); setMaxPriceManwon(value); resetVisible(); }} onReset={resetFilters}
-              onMore={() => setFilterOpen(true)} />}
         <section className="week-card" aria-label="이번 주 청약 요약">
           <div className="week-card-head">
             <div><span className="mini-label">{thisMonth}월 {Math.ceil(thisDay / 7)}주차</span><h2>이번 주 청약</h2></div>
