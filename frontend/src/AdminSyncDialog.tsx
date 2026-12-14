@@ -8,6 +8,7 @@ import {
   SourceSystem,
 } from "./api";
 import { SourceFreshnessPanel, SOURCE_LABELS } from "./SourceFreshnessPanel";
+import { membersPublic } from "./memberAccess";
 import AdminMembersPanel from "./AdminMembersPanel";
 import AdminAuditPanel from "./AdminAuditPanel";
 import AdminAiUsagePanel from "./AdminAiUsagePanel";
@@ -123,7 +124,7 @@ export default function AdminSyncDialog({ open, onClose, currentMemberId }: Admi
           <button type="button" role="tab" aria-selected={tab === "sync"} className={tab === "sync" ? "active" : ""} onClick={() => setTab("sync")}>공고 동기화</button>
           <button type="button" role="tab" aria-selected={tab === "members"} className={tab === "members" ? "active" : ""} onClick={() => setTab("members")}>회원 관리</button>
           <button type="button" role="tab" aria-selected={tab === "statistics"} className={tab === "statistics" ? "active" : ""} onClick={() => setTab("statistics")}>회원 통계</button>
-          <button type="button" role="tab" aria-selected={tab === "push"} className={tab === "push" ? "active" : ""} onClick={() => setTab("push")}>푸시 발송</button>
+          {membersPublic && <button type="button" role="tab" aria-selected={tab === "push"} className={tab === "push" ? "active" : ""} onClick={() => setTab("push")}>푸시 발송</button>}
           <button type="button" role="tab" aria-selected={tab === "audit"} className={tab === "audit" ? "active" : ""} onClick={() => setTab("audit")}>감사 로그</button>
           <button type="button" role="tab" aria-selected={tab === "ai"} className={tab === "ai" ? "active" : ""} onClick={() => setTab("ai")}>AI 사용량</button>
         </div>

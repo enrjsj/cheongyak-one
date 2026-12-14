@@ -1919,7 +1919,7 @@ export default function Home() {
                 <p className="result-summary" aria-live="polite">{loading ? "실제 공고를 불러오는 중" : savedOnly && (favoriteKeyword.trim() || favoriteProgressFilter !== "ALL") ? `불러온 ${notices.length}건 중 조건에 맞는 공고 ${visible.length}건` : `${includeClosed && activeStatus === "all" ? "마감 공고를 포함한" : "조건에 맞는"} 공고 ${noticeTotal}건`}</p>
               </div>
               <div className="section-actions">
-                <label className="sort-control">
+                {(!savedOnly || membersPublic) && <label className="sort-control">
                   <span>정렬</span>
                   {savedOnly ? (
                     <select value={favoriteSortKey} onChange={(event) => setFavoriteSortKey(event.target.value as FavoriteSortKey)} aria-label="관심청약 정렬">
@@ -1937,7 +1937,7 @@ export default function Home() {
                       <option value="SUPPLY_DESC">공급 세대 많은순</option>
                     </select>
                   )}
-                </label>
+                </label>}
                 {!savedOnly && <button className={`closed-notice-toggle ${includeClosed ? "selected" : ""}`} type="button" onClick={() => { setIncludeClosed((value) => !value); setActiveStatus("all"); resetVisible(); }} aria-pressed={includeClosed}>마감 공고 포함</button>}
                 {savedOnly && savedNotices.length > 0 && <button className="calendar-button" type="button" onClick={() => downloadCalendar(savedNotices, "cheongyak-saved.ics")}><Icon name="calendar" /> 관심 일정 저장</button>}
                 {savedOnly && savedNotices.length > 0 && <button className="calendar-button" type="button" onClick={() => setFavoriteCalendarOpen(true)}><Icon name="calendar" /> 전체 일정 보기</button>}

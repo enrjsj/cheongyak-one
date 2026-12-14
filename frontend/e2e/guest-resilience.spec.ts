@@ -34,6 +34,10 @@ test("공개 화면은 회원 API 없이 관심·비교를 복원하고 사전�
   await expect(card.getByRole("button", { name: /관심청약 해제/ })).toBeVisible();
   await expect(card.getByRole("button", { name: "비교 해제" })).toBeVisible();
   await card.getByRole("button", { name: "비교 해제" }).click();
+  await page.getByRole("button", { name: "관심청약 1개", exact: true }).click();
+  await expect(page.getByText(/이 브라우저에만 저장/)).toBeVisible();
+  await expect(page.getByLabel("관심청약 정렬")).toHaveCount(0);
+  await page.getByRole("button", { name: "공고 탐색으로 돌아가기" }).click();
   const start = page.getByRole("button", { name: "확인사항 정리하기" });
   await start.click();
   const check = page.getByRole("dialog", { name: "청약 조건 사전점검" });
