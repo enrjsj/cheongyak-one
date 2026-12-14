@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const notice = {
-  id: 971, title: 'B안 테스트 행복주택 모집', sourceSystem: 'MYHOME_PUBLIC_RENTAL',
+  id: 971, title: 'A안 테스트 행복주택 모집', sourceSystem: 'MYHOME_PUBLIC_RENTAL',
   housingCategory: 'PUBLIC_RENTAL', rentType: '행복주택', status: 'OPEN', regionCode: '서울',
   address: '서울특별시 강남구', businessEntityName: '테스트 기관', minPrice: 30000000,
   maxPrice: 50000000, applyStartDate: '2026-12-01', applyEndDate: '2026-12-31',
@@ -30,14 +30,20 @@ async function setup(page: Page, path = '/') {
   return { searches, writes, errors };
 }
 
-test('B안 PC: 왼쪽 패널에서 공급·금액·접수 상태를 바꾸고 상세 조건과 공유한다', async ({ page }, testInfo) => {
+test('A안 PC: 상단 필터에서 공급·금액·접수 상태를 바꾸고 상세 조건과 공유한다', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'iphone-webkit', 'PC 배치는 데스크톱 프로젝트에서 검증');
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { searches, writes, errors } = await setup(page);
   const panel = page.locator('.explore-filters');
   await expect(panel).toBeVisible();
   const panelBox = await panel.boundingBox(), listBox = await page.locator('.list-panel').boundingBox();
-  expect(panelBox!.x + panelBox!.width).toBeLessThan(listBox!.x);
+  const searchBox = await page.getByRole('search').boundingBox();
+  expect(searchBox!.y + searchBox!.height).toBeLessThan(panelBox!.y);
+  expect(panelBox!.y + panelBox!.height).toBeLessThan(listBox!.y);
+  expect(panelBox!.width).toBe(listBox!.width);
+  await expect(panel.getByRole('combobox')).toHaveCount(4);
+  const fieldTops = await panel.getByRole('combobox').evaluateAll(fields => fields.map(field => field.getBoundingClientRect().top));
+  expect(new Set(fieldTops).size).toBe(1);
   await expect(page.getByRole('button', { name: /청약 필터 열기/ })).toHaveCount(1);
   await page.getByLabel('목록 공급 방식 필터', { exact: true }).selectOption('HAPPY_HOUSING');
   await page.getByLabel('목록 금액 상한 필터', { exact: true }).selectOption('50000');
@@ -52,7 +58,7 @@ test('B안 PC: 왼쪽 패널에서 공급·금액·접수 상태를 바꾸고 �
   await expect(page.locator('#notice-card-971 h3')).toHaveText(`${notice.title} · UPCOMING`);
   await expect.poll(() => new URL(page.url()).searchParams.get('status')).toBe('upcoming');
   await expect.poll(() => new URL(page.url()).searchParams.get('maxPriceManwon')).toBe('50000');
-  await expect(page.getByRole('tab', { name: /오픈 예정/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByLabel('목록 접수 상태 필터')).toHaveValue('upcoming');
   await page.getByRole('button', { name: /청약 필터 열기/ }).click();
   const dialog = page.getByRole('dialog', { name: '청약 조건 선택', exact: true });
   await expect(dialog.getByLabel('공급 방식 필터', { exact: true })).toHaveValue('HAPPY_HOUSING');
@@ -65,13 +71,13 @@ test('B안 PC: 왼쪽 패널에서 공급·금액·접수 상태를 바꾸고 �
     && url.searchParams.get('supplyType') === 'HAPPY_HOUSING'
     && url.searchParams.get('maxPrice') === '500000000')).toBe(true);
   await expect(page.locator('#notice-card-971 h3')).toHaveText(`${notice.title} · 오늘 마감`);
-  await expect(page.getByRole('tab', { name: /오늘 마감/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('button', { name: '상태: 오늘 마감 조건 해제' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]); expect(writes).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('filter-b-desktop.png'), fullPage: false });
+  await page.screenshot({ path: testInfo.outputPath('filter-a-desktop.png'), fullPage: false });
 });
 
-test('B안 PC: 직접 입력한 예산을 보존하고 상한 선택·초기화의 범위를 명확히 적용한다', async ({ page }, testInfo) => {
+test('A안 PC: 직접 입력한 예산을 보존하고 상한 선택·초기화의 범위를 명확히 적용한다', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'iphone-webkit', 'PC 필터는 데스크톱 프로젝트에서 검증');
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { searches } = await setup(page, '/?q=청년&region=서울&status=open&minPriceManwon=1000&maxPriceManwon=4200&maxArea=60&sort=DEADLINE');
@@ -96,12 +102,16 @@ test('B안 PC: 직접 입력한 예산을 보존하고 상한 선택·초기화�
 });
 
 for (const width of process.env.IPHONE_TEST ? [320, 390] : [320, 390, 768]) {
-  test(`B안 ${width}px: 하단 조건 창의 고정 제목·결과 버튼과 선택 유지·초점 복원`, async ({ page }, testInfo) => {
+  test(`A안 ${width}px: 하단 조건 창의 고정 제목·결과 버튼과 선택 유지·초점 복원`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     const { searches, errors, writes } = await setup(page);
     const opener = page.getByRole('button', { name: /청약 필터 열기/ });
     await expect(opener).toHaveCount(1);
-    await expect(page.locator('.explore-filters')).toBeHidden();
+    const fields = page.locator('.explore-filters').getByRole('combobox');
+    await expect(fields).toHaveCount(4);
+    const tops = await fields.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(width <= 760 ? 2 : 1);
+    await expect(page.getByLabel('목록 지역 필터', { exact: true })).toBeVisible();
     await opener.click();
     const dialog = page.getByRole('dialog', { name: '청약 조건 선택', exact: true });
     const title = dialog.getByRole('heading', { name: '청약 조건 선택', exact: true });
@@ -144,6 +154,6 @@ for (const width of process.env.IPHONE_TEST ? [320, 390] : [320, 390, 768]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]); expect(writes).toEqual([]);
     await opener.click();
-    await page.screenshot({ path: testInfo.outputPath(`filter-b-mobile-${width}.png`), fullPage: false });
+    await page.screenshot({ path: testInfo.outputPath(`filter-a-mobile-${width}.png`), fullPage: false });
   });
 }

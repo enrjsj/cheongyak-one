@@ -87,6 +87,7 @@ public class MemberService {
     private final SessionTokenCodec tokenCodec;
     private final LoginClientParser loginClientParser;
     private final AuthProperties authProperties;
+    private final MemberAccessPolicy access;
     private final Clock clock;
     private final MemberAccountRecoveryService accountRecoveryService;
     private final KakaoSelfStore kakaoSelfStore;
@@ -110,6 +111,7 @@ public class MemberService {
             SessionTokenCodec tokenCodec,
             LoginClientParser loginClientParser,
             AuthProperties authProperties,
+            MemberAccessPolicy access,
             Clock clock,
             MemberAccountRecoveryService accountRecoveryService,
             KakaoSelfStore kakaoSelfStore
@@ -131,6 +133,7 @@ public class MemberService {
         this.tokenCodec = tokenCodec;
         this.loginClientParser = loginClientParser;
         this.authProperties = authProperties;
+        this.access = access;
         this.clock = clock;
         this.accountRecoveryService = accountRecoveryService;
         this.kakaoSelfStore = kakaoSelfStore;
@@ -196,7 +199,7 @@ public class MemberService {
         Instant now = clock.instant();
         // 행 잠금으로 동시에 들어온 실패 요청도 잠금 횟수에서 누락되지 않게 한다.
         Member member = memberRepository.findForAuthentication(Member.normalizeEmail(request.email()))
-                .filter(Member::isActive)
+                .filter(access::canSignIn)
                 .orElse(null);
         if (member == null) {
             // 미가입 이메일도 BCrypt 연산을 수행해 응답 시간으로 가입 여부를 추측하기 어렵게 한다.
@@ -305,7 +308,7 @@ public class MemberService {
             throw unauthorized();
         }
         return sessionRepository.findByTokenHashAndExpiresAtAfter(tokenCodec.hash(rawToken), clock.instant())
-                .filter(session -> session.getMember().isActive())
+                .filter(session -> access.canSignIn(session.getMember()))
                 .orElseThrow(this::unauthorized);
     }
 

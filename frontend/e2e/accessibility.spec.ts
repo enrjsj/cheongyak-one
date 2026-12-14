@@ -188,7 +188,9 @@ for (const width of [320, 390, 1440]) test.describe(`접근성 ${width}px`, () =
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
     await expect(page.getByRole('main')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    await expect(page.getByRole('tablist', { name: '청약 상태' })).toBeVisible();
+    const filters = page.getByRole('region', { name: '어떤 청약을 찾으세요?' });
+    await expect(filters.getByRole('combobox')).toHaveCount(4);
+    await expect(filters.getByRole('combobox', { name: '목록 접수 상태 필터' })).toBeVisible();
     for (const notice of notices) {
       const card = page.getByRole('article', { name: notice.title });
       await expect(card.getByRole('heading', { level: 3, name: notice.title })).toBeVisible();

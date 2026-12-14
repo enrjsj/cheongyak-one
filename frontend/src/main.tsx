@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import AdminEntry from "./AdminEntry";
 import AppErrorBoundary from "./AppErrorBoundary";
 import "./index.css";
 import "./exploreTheme.css";
@@ -18,6 +19,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AppErrorBoundary><App /></AppErrorBoundary>
+    <AppErrorBoundary>{/^\/admin\/?$/.test(window.location.pathname) ? <AdminEntry /> : <App />}</AppErrorBoundary>
   </StrictMode>
 );

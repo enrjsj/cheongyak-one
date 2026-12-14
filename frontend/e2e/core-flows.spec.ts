@@ -1673,6 +1673,18 @@ test("자동 대기 시간이 지나면 중단하고 수동 재시도로 새 대
   await expect(page.getByText(/서버에 연결하지 못했어요/)).toBeVisible();
 });
 
+const statusFilter = (page: Page) => page.getByRole("combobox", { name: "목록 접수 상태 필터", exact: true });
+const openFacet = (page: Page) => page.locator(".week-stats > div")
+  .filter({ has: page.getByText("접수중", { exact: true }) }).locator("strong");
+
+// Only the saved view has quick tabs. Activating one restores the public results.
+async function openSavedStatusTabs(page: Page) {
+  await page.getByRole("button", { name: "관심청약 0개", exact: true }).click();
+  const tabs = page.getByRole("tablist", { name: "청약 상태" });
+  await expect(tabs.getByRole("tab")).toHaveCount(4);
+  return tabs;
+}
+
 test("요청 오류는 자동 재시도하지 않고 검색 조건 변경은 이전 대기를 취소한다", async ({ page }) => {
   const options = { failNoticeLoads: Infinity, noticeFailureStatus: 400 };
   let requests = 0;
@@ -1689,7 +1701,7 @@ test("요청 오류는 자동 재시도하지 않고 검색 조건 변경은 이
   options.noticeFailureStatus = 503;
   await page.getByRole("button", { name: "다시 불러오기", exact: true }).click();
   await expect(page.getByText(/서버에 연결하지 못했어요/)).toBeVisible();
-  await page.getByRole("tab", { name: /접수중/ }).click();
+  await statusFilter(page).selectOption("open");
   await expect(page.getByRole("heading", { name: "E2E 서울 공공분양" })).toBeVisible();
   await expect(page.getByText(/서버에 연결하지 못했어요/)).toHaveCount(0);
   const completedRequests = requests;
@@ -1715,7 +1727,7 @@ test("집계가 연속 실패해도 목록을 표시하고 상태별 건수를 �
   await mockApi(page, options);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "E2E 서울 공공분양" })).toBeVisible();
-  const openCount = page.getByRole("tab", { name: /접수중/ }).locator("b");
+  const openCount = openFacet(page);
   await expect(openCount).toHaveText("–");
   await expect(page.locator(".week-stats strong")).toHaveText(["–", "–", "–"]);
   await page.clock.fastForward(4_000);
@@ -1740,13 +1752,13 @@ test("집계 요청 오류는 0건으로 표시하거나 자동 반복하지 않
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "E2E 서울 공공분양" })).toBeVisible();
   await expect(page.getByRole("button", { name: "건수 다시 불러오기" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("–");
+  await expect(openFacet(page)).toHaveText("–");
   const failedRequests = facetRequests;
   await page.clock.fastForward(30_000);
   expect(facetRequests).toBe(failedRequests);
   options.failFacetLoads = 0;
   await page.getByRole("button", { name: "건수 다시 불러오기" }).click();
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("1");
+  await expect(openFacet(page)).toHaveText("1");
   await expect(page.locator(".facets-error")).toHaveCount(0);
 });
 
@@ -1769,7 +1781,7 @@ test("집계 자동 대기가 끝나면 멈추고 수동 요청으로 새 대기
   await expect.poll(() => facetRequests).toBe(stoppedRequests + 1);
   options.failFacetLoads = 0;
   await page.clock.fastForward(4_000);
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("1");
+  await expect(openFacet(page)).toHaveText("1");
 });
 
 test("검색 조건을 바꾸면 이전 집계 재시도를 취소하고 새 조건의 건수만 표시한다", async ({ page }) => {
@@ -1784,10 +1796,10 @@ test("검색 조건을 바꾸면 이전 집계 재시도를 취소하고 새 조
   });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "E2E 서울 공공분양" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("–");
+  await expect(openFacet(page)).toHaveText("–");
   await page.getByRole("textbox", { name: "청약 검색어" }).fill("서울");
   await page.getByRole("button", { name: /청약 찾기/ }).click();
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("5");
+  await expect(openFacet(page)).toHaveText("5");
   const previousRequests = unfilteredRequests;
   await page.clock.fastForward(30_000);
   expect(unfilteredRequests).toBe(previousRequests);
@@ -1798,12 +1810,12 @@ test("새 검색의 집계가 실패하면 이전 조건의 건수를 남기지 
   const options = { failFacetLoads: 0, facetFailureStatus: 400 };
   await mockApi(page, options);
   await page.goto("/");
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("1");
+  await expect(openFacet(page)).toHaveText("1");
   options.failFacetLoads = Infinity;
   await page.getByRole("textbox", { name: "청약 검색어" }).fill("부산");
   await page.getByRole("button", { name: /청약 찾기/ }).click();
   await expect(page.getByRole("button", { name: "건수 다시 불러오기" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("–");
+  await expect(openFacet(page)).toHaveText("–");
   await expect(page.locator(".week-stats strong")).toHaveText(["–", "–", "–"]);
 });
 
@@ -1811,7 +1823,9 @@ test("기본 목록은 모집 중·예정 공고를 우선하고 최근 검색�
   await mockApi(page);
   await page.goto("/");
 
-  await expect(page.getByRole("tab", { name: /모집 중·예정/ })).toBeVisible();
+  await expect(statusFilter(page)).toBeVisible();
+  await expect(statusFilter(page)).toHaveValue("all");
+  await expect(page.getByRole("button", { name: "마감 공고 포함" })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("combobox", { name: "청약 공고 정렬" }).selectOption("PRICE_ASC");
   await page.getByRole("textbox", { name: "청약 검색어" }).fill("서울");
   await page.getByRole("button", { name: /청약 찾기/ }).click();
@@ -1820,7 +1834,7 @@ test("기본 목록은 모집 중·예정 공고를 우선하고 최근 검색�
   await expect(page.getByText(/마감 공고를 포함한 공고/)).toBeVisible();
 });
 
-test("상태 탭은 미리 받은 목록으로 로딩 없이 전환한다", async ({ page }) => {
+test("접수 상태 필터는 미리 받은 목록으로 로딩 없이 전환한다", async ({ page }) => {
   await mockApi(page);
   let facetRequests = 0;
   page.on("request", (request) => {
@@ -1834,9 +1848,9 @@ test("상태 탭은 미리 받은 목록으로 로딩 없이 전환한다", asyn
   await page.goto("/");
   await openPrefetched;
   await expect(page.getByRole("heading", { name: "E2E 서울 공공분양" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /접수중/ }).locator("b")).toHaveText("1");
+  await expect(openFacet(page)).toHaveText("1");
   const initialFacetRequests = facetRequests;
-  await page.getByRole("tab", { name: /접수중/ }).click();
+  await statusFilter(page).selectOption("open");
   await expect(page.getByRole("status", { name: "청약 공고 불러오는 중" })).toHaveCount(0);
   await expect(page.getByText("조건에 맞는 공고 2건")).toBeVisible();
   await page.waitForTimeout(400);
@@ -1844,13 +1858,13 @@ test("상태 탭은 미리 받은 목록으로 로딩 없이 전환한다", asyn
 });
 
 for (const width of [320, 360, 390, 430, 680]) {
-  test(`모바일 탭 ${width}px에서 이름과 건수는 한 줄이며 마지막 탭과 검색 도구를 사용할 수 있다`, async ({ page }) => {
+  test(`모바일 관심청약 ${width}px에서 상태와 건수는 한 줄이며 마지막 탭으로 목록 필터에 돌아간다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await mockApi(page);
     await page.goto("/");
     // Wider font metrics must not expand the hero's grid track beyond 320px.
     if (width === 320) await page.addStyleTag({ content: "* { letter-spacing: 1px !important; }" });
-    const tabs = page.getByRole("tablist", { name: "청약 상태" });
+    const tabs = await openSavedStatusTabs(page);
     await expect(tabs.getByRole("tab", { name: /모집 중·예정/ }).locator("b")).toHaveText("2");
     const metrics = await tabs.locator("button").evaluateAll(elements => elements.map(element => {
       const label = element.querySelector(".status-tab-label")!;
@@ -1860,13 +1874,16 @@ for (const width of [320, 360, 390, 430, 680]) {
         singleLine: label.getClientRects().length === 1 && getComputedStyle(label).whiteSpace === "nowrap" };
     }));
     expect(metrics.every(item => item.height >= 44 && item.sameRow && item.singleLine)).toBe(true);
-    await tabs.getByRole("tab", { name: /오픈 예정/ }).click();
-    await expect(tabs.getByRole("tab", { name: /오픈 예정/ })).toHaveAttribute("aria-selected", "true");
-    expect(await tabs.evaluate(container => {
-      const selected = container.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
-      const outer = container.getBoundingClientRect();
-      return selected.left >= outer.left && selected.right <= outer.right;
+    const upcoming = tabs.getByRole("tab", { name: /오픈 예정/ });
+    await upcoming.focus();
+    await expect.poll(() => upcoming.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const outer = button.closest('[role="tablist"]')!.getBoundingClientRect();
+      return rect.left >= outer.left && rect.right <= outer.right;
     })).toBe(true);
+    await upcoming.click();
+    await expect(statusFilter(page)).toHaveValue("upcoming");
+    await expect.poll(() => new URL(page.url()).searchParams.get("status")).toBe("upcoming");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole("button", { name: /청약 필터 열기/ }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -1878,25 +1895,35 @@ for (const width of [320, 360, 390, 430, 680]) {
   });
 }
 
-test("모바일 탭 긴 건수와 URL 복원·키보드 이동에서도 선택 탭을 한 줄로 드러낸다", async ({ page }) => {
+test("모바일에서 긴 건수가 표시되어도 URL의 접수 상태를 복원하고 키보드로 전환한다", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 }); await mockApi(page);
   await page.route("**/notices/facets?**", route => route.fulfill({ json: { total: 123456, endingToday: 12345, open: 12345, upcoming: 23456 } }));
   await page.goto("/?status=upcoming");
-  const tabs = page.getByRole("tablist", { name: "청약 상태" });
-  const last = tabs.getByRole("tab", { name: /오픈 예정/ });
-  await expect(last).toHaveAttribute("aria-selected", "true");
-  await expect(last.locator("b")).toHaveText("23456");
-  await expect.poll(() => tabs.evaluate(container => {
-    const selected = container.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
-    return selected.right <= container.getBoundingClientRect().right;
-  })).toBe(true);
-  await last.focus(); await page.keyboard.press("Home");
-  await expect(tabs.getByRole("tab").first()).toHaveAttribute("aria-selected", "true");
+  const status = statusFilter(page);
+  await expect(status).toHaveValue("upcoming");
+  await expect(page.locator(".week-stats strong")).toHaveText(["12345", "12345", "23456"]);
+  await status.focus();
+  await page.keyboard.press("Home");
+  await expect(status).toBeFocused();
+  await expect(status).toHaveValue("all");
   await page.keyboard.press("End");
-  await expect(last).toBeFocused();
-  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(status).toBeFocused();
+  await expect(status).toHaveValue("today");
+  await page.keyboard.press("ArrowUp");
+  await expect(status).toHaveValue("upcoming");
+  await expect.poll(() => new URL(page.url()).searchParams.get("status")).toBe("upcoming");
+
+  const tabs = await openSavedStatusTabs(page);
+  const last = tabs.getByRole("tab", { name: /오픈 예정/ });
+  await expect(last.locator("b")).toHaveText("23456");
+  await last.focus();
+  await expect.poll(() => tabs.evaluate(container => {
+    const focused = container.querySelector(":focus")!.getBoundingClientRect();
+    return focused.right <= container.getBoundingClientRect().right;
+  })).toBe(true);
   await page.keyboard.press("ArrowRight");
-  await expect(tabs.getByRole("tab").first()).toBeFocused();
+  await expect(status).toHaveValue("all");
+  await expect.poll(() => new URL(page.url()).searchParams.has("status")).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -1940,9 +1967,9 @@ test("모바일 320px 회원 헤더의 아이콘 버튼은 이름이 있고 화�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("데스크톱 상태 탭은 기존 아이콘과 네 열을 유지한다", async ({ page }) => {
+test("데스크톱 관심청약의 상태 탭은 기존 아이콘과 네 열을 유지한다", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 }); await mockApi(page); await page.goto("/");
-  const tabs = page.getByRole("tablist", { name: "청약 상태" });
+  const tabs = await openSavedStatusTabs(page);
   await expect(tabs.locator(".tab-icon").first()).toBeVisible();
   expect(await tabs.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const tops = await tabs.getByRole("tab").evaluateAll(elements => elements.map(e => e.getBoundingClientRect().top));

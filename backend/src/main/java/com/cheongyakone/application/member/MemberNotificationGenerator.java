@@ -43,6 +43,7 @@ public class MemberNotificationGenerator {
     private final SubscriptionNoticeUnitTypeRepository unitTypeRepository;
     private final MemberNotificationRepository notificationRepository;
     private final MemberNotificationWriter notificationWriter;
+    private final MemberAccessPolicy access;
     private final Clock clock;
 
     public MemberNotificationGenerator(
@@ -54,6 +55,7 @@ public class MemberNotificationGenerator {
             SubscriptionNoticeUnitTypeRepository unitTypeRepository,
             MemberNotificationRepository notificationRepository,
             MemberNotificationWriter notificationWriter,
+            MemberAccessPolicy access,
             Clock clock
     ) {
         this.favoriteRepository = favoriteRepository;
@@ -64,6 +66,7 @@ public class MemberNotificationGenerator {
         this.unitTypeRepository = unitTypeRepository;
         this.notificationRepository = notificationRepository;
         this.notificationWriter = notificationWriter;
+        this.access = access;
         this.clock = clock;
     }
 
@@ -81,6 +84,7 @@ public class MemberNotificationGenerator {
     }
 
     public int generateFor(LocalDate today) {
+        if (!access.membersPublic()) return 0;
         return generateFavoriteNotifications(today, null);
     }
 
@@ -146,6 +150,7 @@ public class MemberNotificationGenerator {
 
     @Transactional
     public int generateMatchingFor(LocalDate today) {
+        if (!access.membersPublic()) return 0;
         Instant dayStart = today.atStartOfDay(KOREA_ZONE).toInstant();
         Instant dayEnd = today.plusDays(1).atStartOfDay(KOREA_ZONE).toInstant();
         var notices = noticeRepository.findAllByFirstSeenAtGreaterThanEqualAndFirstSeenAtLessThan(dayStart, dayEnd);
@@ -207,6 +212,7 @@ public class MemberNotificationGenerator {
     }
 
     public int generateUpdatedFor(LocalDate today) {
+        if (!access.membersPublic()) return 0;
         Instant dayStart = today.atStartOfDay(KOREA_ZONE).toInstant();
         Instant dayEnd = today.plusDays(1).atStartOfDay(KOREA_ZONE).toInstant();
         var favorites = favoriteRepository.findUpdatedNotificationCandidates(dayStart, dayEnd);

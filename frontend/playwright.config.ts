@@ -19,9 +19,14 @@ export default defineConfig({
       { name: "webkit", testMatch: /(resilience|accessibility|filter-panel)\.spec\.ts/, use: { ...devices["Desktop Safari"] } },
     ] : []),
   ],
-  webServer: {
+  webServer: [{
     command: "npm run dev -- --host 127.0.0.1 --port 4173",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
-  },
+  }, {
+    command: "npm run dev -- --host 127.0.0.1 --port 4174 --strictPort",
+    env: { VITE_MEMBERS_PUBLIC: "false" },
+    url: "http://127.0.0.1:4174",
+    reuseExistingServer: !process.env.CI,
+  }],
 });

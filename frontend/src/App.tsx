@@ -66,6 +66,7 @@ import {
   updateMemberProfile,
   withdrawMember,
 } from "./api";
+import { membersPublic } from "./memberAccess";
 import MemberDialogs, { MemberDialogMode } from "./MemberDialogs";
 import AdminSyncDialog from "./AdminSyncDialog";
 import NotificationsDialog from "./NotificationsDialog";
@@ -171,7 +172,7 @@ function readGuestSavedIds(): Set<number> {
     if (!Array.isArray(parsed)) return new Set();
     return new Set(parsed.filter((id): id is number => Number.isSafeInteger(id) && id > 0));
   } catch {
-    window.localStorage.removeItem("cheongyak-one-saved");
+    try { window.localStorage.removeItem("cheongyak-one-saved"); } catch { /* Storage is unavailable. */ }
     return new Set();
   }
 }
@@ -326,7 +327,7 @@ export default function Home() {
   const trackerWrites = useFavoriteTrackerWrites(member?.id, memberScope, favoriteTrackers, setFavoriteTrackers);
   const [memberDialog, setMemberDialog] = useState<MemberDialogMode>(null);
   const [passwordResetToken, setPasswordResetToken] = useState("");
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(membersPublic);
   const [searchPreference, setSearchPreference] = useState<MemberSearchPreference>();
   const profilesState = useSavedSearchProfiles(member?.id, filterOpen);
   const [profileEditorError, setProfileEditorError] = useState("");
@@ -357,7 +358,7 @@ export default function Home() {
   }, [kakaoReturnResult, member]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const recommendationState = useMemberRecommendations(member, searchPreference);
-  const statusTabProps = useHorizontalTabs(activeStatus);
+  const statusTabProps = useHorizontalTabs(activeStatus, savedOnly);
   const resultsScrollFrame = useRef<number | undefined>(undefined);
   useEffect(() => () => { if (resultsScrollFrame.current !== undefined) cancelAnimationFrame(resultsScrollFrame.current); }, []);
   const [adminSyncOpen, setAdminSyncOpen] = useState(false);
@@ -742,6 +743,15 @@ export default function Home() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (!membersPublic) {
+      const keys = ["verifyEmail", "resetPassword", "kakaoSelf"];
+      if (keys.some(key => params.has(key))) {
+        keys.forEach(key => params.delete(key));
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${params.size ? `?${params}` : ""}${window.location.hash}`);
+        setToast("현재는 공고를 비회원으로 이용할 수 있어요.");
+      }
+      return;
+    }
     const verificationToken = params.get("verifyEmail");
     const resetToken = params.get("resetPassword");
     if (verificationToken) {
@@ -772,6 +782,7 @@ export default function Home() {
     const stale = () => cancelled || epoch !== memberScope.current;
     const guestSavedIds = readGuestSavedIds();
     setSavedIds(guestSavedIds);
+    if (!membersPublic) return;
 
     fetchCurrentMember()
       .then(async (profile) => {
@@ -1696,7 +1707,7 @@ export default function Home() {
   };
 
   const openQualification = (saved = false) => {
-    if (!member) {
+    if (membersPublic && !member) {
       setMemberDialog("login");
       setToast("청약 조건 사전점검은 로그인 후 저장하고 관리할 수 있어요.");
       return;
@@ -1825,7 +1836,7 @@ export default function Home() {
                 <Icon name="grid" /> <span>운영 관리</span>
               </button>
             )}
-            <button
+            {membersPublic && <button
               className={`account-button ${member ? "signed-in" : ""}`}
               aria-label={authLoading ? "회원 확인 중" : member ? member.nickname : "로그인"}
               type="button"
@@ -1833,7 +1844,7 @@ export default function Home() {
               disabled={authLoading}
             >
               <Icon name="user" /> <span>{authLoading ? "확인 중" : member ? member.nickname : "로그인"}</span>
-            </button>
+            </button>}
           </div>
         </div>
       </header>
@@ -1861,7 +1872,8 @@ export default function Home() {
               <button className="recent-searches-clear" type="button" onClick={clearRecentSearches}>지우기</button>
             </div>
           )}
-            {!savedOnly && <ExploreFilters {...filterSelectProps} activeCount={activeFilterCount} minPrice={minPriceManwon} maxPrice={maxPriceManwon}
+            {!savedOnly && <ExploreFilters {...filterSelectProps}
+              onStatus={value => { filterSelectProps.onStatus(value); scrollToResults(true); }} activeCount={activeFilterCount} minPrice={minPriceManwon} maxPrice={maxPriceManwon}
               onMaxPrice={value => { setMinPriceManwon(""); setMaxPriceManwon(value); resetVisible(); }} onReset={resetFilters}
               onMore={() => setFilterOpen(true)}>
             {!savedOnly && removableConditions.length > 0 && (
@@ -1887,7 +1899,7 @@ export default function Home() {
       <section className="dashboard" id="applications" tabIndex={-1} aria-label="청약 검색 결과">
         {savedOnly && <div className="status-tabs" role="tablist" aria-label="청약 상태" {...statusTabProps}>
           {statuses.map((status) => (
-            <button className={!savedOnly && activeStatus === status.key ? "selected" : ""} type="button" role="tab" aria-selected={!savedOnly && activeStatus === status.key} key={status.key} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setActiveStatus(status.key); if (status.key !== "all") setIncludeClosed(false); setSavedOnly(false); setFavoriteProgressFilter("ALL"); resetVisible(); scrollToResults(true); }}>
+            <button className={!savedOnly && activeStatus === status.key ? "selected" : ""} type="button" role="tab" aria-selected={!savedOnly && activeStatus === status.key} key={status.key} onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setActiveStatus(status.key); if (status.key !== "all") setIncludeClosed(false); setSavedOnly(false); setFavoriteProgressFilter("ALL"); resetVisible(); scrollToResults(); }}>
               <span className={`tab-icon ${status.tone}`} aria-hidden="true"><Icon name={status.icon} /></span><span><span className="status-tab-label">{status.label}</span><b>{facetsUnavailable ? "–" : status.count}</b></span>
             </button>
           ))}
@@ -1935,7 +1947,7 @@ export default function Home() {
               </div>
             </div>
             {!savedOnly && <LinkCopyFeedback state={searchCopy} />}
-            {savedOnly && <div className="favorite-view-context"><p>일반 검색 조건과 관계없이 저장한 공고를 보여드려요. 마감된 공고도 포함됩니다.</p><button type="button" onClick={() => { setSavedOnly(false); resetVisible(); scrollToResults(); }}>공고 탐색으로 돌아가기</button></div>}
+            {savedOnly && <div className="favorite-view-context"><p>{membersPublic ? "일반 검색 조건과 관계없이 저장한 공고를 보여드려요." : "관심청약은 이 브라우저에만 저장돼요. 사이트 데이터를 지우면 목록도 사라집니다."} 마감된 공고도 포함됩니다.</p><button type="button" onClick={() => { setSavedOnly(false); resetVisible(); scrollToResults(); }}>공고 탐색으로 돌아가기</button></div>}
             {!savedOnly && searchUndo && (
               <div className="search-undo">
                 <p role="status">검색 조건을 해제했습니다. 직전 조건으로 되돌릴 수 있습니다.</p>
@@ -2143,7 +2155,7 @@ export default function Home() {
           <p className={`data-note ${noticeFreshness?.status === "DELAYED" ? "delayed" : ""}`}>공개 공고 데이터 · {dataFreshnessMessage}</p>
           <SourceFreshnessPanel sources={noticeFreshness?.sources} />
         </section>
-            <RecommendationPanel
+            {membersPublic && <RecommendationPanel
               key={member?.id ?? "visitor"}
               signedIn={Boolean(member)}
               preference={searchPreference}
@@ -2152,7 +2164,7 @@ export default function Home() {
               onLogin={() => setMemberDialog("login")}
               onConfigure={() => { setSavedOnly(false); setFilterOpen(true); }}
               onOpenNotice={(noticeId) => { void openNotificationNotice(noticeId); }}
-            />
+            />}
 
             <section className="plan-card" id="guide">
               <div className="plan-head">
@@ -2163,7 +2175,7 @@ export default function Home() {
               <ul><li><Icon name="check" /> 무주택 기간</li><li><Icon name="check" /> 청약통장 조건</li><li><Icon name="check" /> 소득·자산 기준</li></ul>
               {eligibilityProfile && <p className="saved-eligibility-date">최근 저장: {new Date(eligibilityProfile.updatedAt).toLocaleDateString("ko-KR")}</p>}
               <button type="button" onClick={() => openQualification(Boolean(eligibilityProfile))}>
-                {eligibilityProfile ? "저장된 점검 조회·수정" : member ? "확인사항 정리하기" : "로그인하고 점검하기"} <Icon name="arrow" />
+                {eligibilityProfile ? "저장된 점검 조회·수정" : member || !membersPublic ? "확인사항 정리하기" : "로그인하고 점검하기"} <Icon name="arrow" />
               </button>
             </section>
 
@@ -2218,7 +2230,8 @@ export default function Home() {
         <a href="#applications"><Icon name="search" /><span>청약찾기</span></a>
         <a href="#schedule"><Icon name="calendar" /><span>일정</span></a>
         <button type="button" onClick={() => { setSavedOnly(true); setFavoriteProgressFilter("ALL"); resetVisible(); scrollToResults(); }}><Icon name="bookmark" /><span>관심</span></button>
-        <button type="button" onClick={() => setMemberDialog(member ? "account" : "login")} disabled={authLoading}><Icon name="user" /><span>{member ? "내 정보" : "로그인"}</span></button>
+        {membersPublic ? <button type="button" onClick={() => setMemberDialog(member ? "account" : "login")} disabled={authLoading}><Icon name="user" /><span>{member ? "내 정보" : "로그인"}</span></button>
+          : <a href="#guide"><Icon name="check" /><span>사전점검</span></a>}
       </nav>
 
       {comparisonIds.length > 0 && (
@@ -2247,7 +2260,7 @@ export default function Home() {
             <p className="price-help filter-supply-help">행복주택은 임대 공급에 포함됩니다. 분양은 임대를 제외한 아파트·오피스텔 청약 공고입니다.</p>
             <div className="filter-group"><h3>공고 금액 예산 <small>(만원 · 주택형 가격대 기준)</small></h3><RangeFilter presets={[{ label: "3억 이하", min: "", max: "30000" }, { label: "5억 이하", min: "", max: "50000" }, { label: "10억 이하", min: "", max: "100000" }]} key={`price-${rangeResetVersion}`} label="예산" unit="만원" limit={1000000} min={minPriceManwon} max={maxPriceManwon} placeholders={["예: 30000", "예: 60000"]} onInvalid={setPriceInvalid} onChange={(min, max) => { setMinPriceManwon(min); setMaxPriceManwon(max); resetVisible(); }} /><p className="price-help">주택형별 최고 공고 금액이 예산 안에 있는 공고를 보여줍니다. 임대보증금·월 임대료·분양전환 조건은 공식 공고문을 확인하세요. 주택형 정보가 없으면 공고 가격 범위로 확인하며, 가격 미확인 공고는 제외됩니다.</p></div>
             <div className="filter-group"><h3>공급면적 <small>(㎡ · 주택형 기준)</small></h3><RangeFilter presets={[{ label: "60㎡ 이하", min: "", max: "60" }, { label: "85㎡ 이하", min: "", max: "85" }, { label: "100㎡ 이상", min: "100", max: "" }]} key={`area-${rangeResetVersion}`} label="면적" unit="㎡" limit={1000} min={minArea} max={maxArea} placeholders={["예: 59", "예: 84"]} onInvalid={setAreaInvalid} onChange={(min, max) => { setMinArea(min); setMaxArea(max); resetVisible(); }} /><p className="price-help">예산도 지정하면 같은 주택형이 예산과 면적을 모두 만족해야 합니다. 면적 데이터가 없는 공고는 제외됩니다.</p></div>
-            <div className="search-preference-box">
+            {membersPublic && <div className="search-preference-box">
               <div><b>내 맞춤 검색조건</b><span>지역·유형·예산·상태·정렬을 계정에 저장합니다.</span></div>
               {member ? (
                 <>
@@ -2267,7 +2280,7 @@ export default function Home() {
               ) : (
                 <button className="save-preference-button" type="button" disabled={rangeInvalid} onClick={() => void handleSaveSearchPreference()}>로그인하고 조건 저장</button>
               )}
-            </div>
+            </div>}
             </div>
             <div className="modal-actions"><button className="reset-button" type="button" onClick={resetFilters}>필터 초기화</button><button className="primary-button" type="button" disabled={rangeInvalid} onClick={() => { rememberSearch(); setFilterOpen(false); setSavedOnly(false); window.setTimeout(scrollToResults, 0); }}>{loading || loadRetryPending ? "검색 중 · 결과 화면 보기" : loadError ? "조회 상태 확인하기" : `공고 ${noticeTotal}건 보기`}</button></div>
           </section>
@@ -2338,7 +2351,7 @@ export default function Home() {
                 <h3 tabIndex={-1}>{eligibilityQuestions[qualStep].title}</h3>
                 <p>{eligibilityQuestions[qualStep].detail}</p>
                 <div className="answer-buttons">{eligibilityQuestions[qualStep].options.map((option) => <button type="button" key={option.value} aria-pressed={answers[qualStep] === option.value} onClick={() => answerQuestion(option.value)}>{option.label}<Icon name="arrow" /></button>)}</div>
-                <p className="answer-privacy">결과 화면에서 저장 버튼을 눌러야 계정에 반영됩니다. 답변은 언제든 수정·삭제할 수 있어요.</p>
+                <p className="answer-privacy">{membersPublic ? "결과 화면에서 저장 버튼을 눌러야 계정에 반영됩니다. 답변은 언제든 수정·삭제할 수 있어요." : "답변은 이 창에서만 사용하며 창을 닫으면 사라집니다."}</p>
                 {qualEditing ? <button className="back-button" type="button" onClick={() => { setQualEditing(false); setQualStep(eligibilityQuestions.length); }}>결과로 돌아가기</button> : qualStep > 0 && <button className="back-button" type="button" onClick={() => setQualStep((step) => step - 1)}>이전 질문</button>}
               </div>
             ) : (
@@ -2348,7 +2361,7 @@ export default function Home() {
                 <div className="eligibility-result-actions">
                   <button type="button" disabled={eligibilityBusy} onClick={() => { closeQualification(); scrollToResults(); }}>실제 공고 보기 <Icon name="arrow" /></button>
                   <button type="button" disabled={eligibilityBusy} onClick={() => { setQualEditing(false); setQualStep(0); }}>답변 수정</button>
-                  <button className="primary-button" type="button" disabled={eligibilityBusy} onClick={() => void handleSaveEligibilityProfile()}>{eligibilityBusy ? "저장 중…" : eligibilityProfile ? "변경사항 저장" : "내 계정에 저장"}</button>
+                  {member && <button className="primary-button" type="button" disabled={eligibilityBusy} onClick={() => void handleSaveEligibilityProfile()}>{eligibilityBusy ? "저장 중…" : eligibilityProfile ? "변경사항 저장" : "내 계정에 저장"}</button>}
                   {eligibilityProfile && <button className="danger-text-button" type="button" disabled={eligibilityBusy} onClick={() => void handleDeleteEligibilityProfile()}>저장 내용 삭제</button>}
                 </div>
               </div>
@@ -2357,6 +2370,7 @@ export default function Home() {
         </div>
       )}
 
+      {membersPublic && <>
       <MemberDialogs
         mode={memberDialog}
         member={member}
@@ -2387,6 +2401,7 @@ export default function Home() {
       />
 
       <AdminSyncDialog open={adminSyncOpen && member?.role === "ADMIN"} currentMemberId={member?.id ?? 0} onClose={() => setAdminSyncOpen(false)} />
+      </>}
       <FavoriteCalendarDialog open={favoriteCalendarOpen} notices={savedNotices} onClose={() => setFavoriteCalendarOpen(false)} onOpenNotice={(noticeId) => { void openNotificationNotice(noticeId); }} />
 
       {toast && <div className="toast" role="status"><Icon name="check" /> {toast}</div>}

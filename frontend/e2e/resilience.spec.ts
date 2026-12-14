@@ -1379,7 +1379,7 @@ test("동기화 시각: 잘못된 목록·최신성·소스 시각에도 탐색�
   expect(errors).toEqual([]);
 });
 
-test("목록 우선 조회: 실패 중 사전 요청을 막고 성공 후 탭 캐시를 준비한다", async ({ page }) => {
+test("목록 우선 조회: 실패 중 사전 요청을 막고 성공 후 접수 상태별 캐시를 준비한다", async ({ page }) => {
   await mockPublicApi(page);
   const requests: Route[] = [];
   let revalidating: Route | undefined;
@@ -1400,7 +1400,9 @@ test("목록 우선 조회: 실패 중 사전 요청을 막고 성공 후 탭 �
   await expect.poll(() => requests.length).toBe(5);
   await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some(key => sessionStorage.getItem(key)?.includes("미리 읽은 접수중 공고")))).toBe(true);
   holdOpen = true;
-  await page.getByRole("tab", { name: /접수중/ }).click();
+  const statusFilter = page.getByRole("combobox", { name: "목록 접수 상태 필터", exact: true });
+  await statusFilter.selectOption("open");
+  await expect(statusFilter).toHaveValue("open");
   await expect.poll(() => Boolean(revalidating)).toBe(true);
   await expect(page.getByRole("heading", { name: "미리 읽은 접수중 공고", exact: true })).toBeVisible();
   await expect(page.getByRole("status", { name: "청약 공고 불러오는 중" })).toHaveCount(0);

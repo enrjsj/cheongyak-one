@@ -24,27 +24,30 @@ async function setup(page: Page, openReply?: (route: Route) => unknown) {
 async function expectResultsVisible(page: Page) {
   await expect.poll(() => page.evaluate(() => {
     const results = document.getElementById("notice-results")!.getBoundingClientRect();
-    const tabs = document.querySelector(".status-tabs")!.getBoundingClientRect();
-    return results.top >= tabs.bottom && results.top <= tabs.bottom + 30 && results.top < innerHeight / 2;
+    const header = document.querySelector(".site-header")!.getBoundingClientRect();
+    return results.top >= header.bottom && results.top <= header.bottom + 30 && results.top < innerHeight / 2;
   })).toBe(true);
 }
 
 for (const width of process.env.IPHONE_TEST ? [320, 390] : [320, 390, 1440]) {
-  test(`탐색 이동 ${width}px: 상태 클릭은 공고를 메뉴 아래에 노출하고 같은 탭 재선택도 이동한다`, async ({ page, hasTouch }) => {
+  test(`탐색 이동 ${width}px: 상단 상태 선택과 같은 조건 재검색 모두 공고를 메뉴 아래에 노출한다`, async ({ page, hasTouch }) => {
     await page.setViewportSize({ width, height: 844 });
     await setup(page);
-    const tabs = page.getByRole("tablist", { name: "청약 상태" });
-    for (const name of ["오늘 마감", "접수중", "오픈 예정", "모집 중·예정"]) {
+    const status = page.getByRole("combobox", { name: "목록 접수 상태 필터" });
+    for (const value of ["today", "open", "upcoming", "all"]) {
       await page.evaluate(() => window.scrollTo({ top: 1600, behavior: "instant" }));
-      const tab = tabs.getByRole("tab", { name: new RegExp(name) });
-      if (hasTouch) await tab.tap(); else await tab.click();
-      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await status.focus();
+      await status.selectOption(value);
+      await expect(status).toHaveValue(value);
       await expectResultsVisible(page);
-      await expect(tab).toBeFocused();
+      await expect(status).toBeFocused();
     }
+    // A native select does not emit change on its current value. Re-submit the same search instead.
     await page.evaluate(() => window.scrollTo({ top: 1600, behavior: "instant" }));
-    await tabs.getByRole("tab", { name: /모집 중·예정/ }).click();
+    const submit = page.getByRole("button", { name: "청약 찾기", exact: true });
+    if (hasTouch) await submit.tap(); else await submit.click();
     await expectResultsVisible(page);
+    await expect(status).toHaveValue("all");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/explore-navigation-${width}.png` });
   });
@@ -64,18 +67,26 @@ test("탐색 이동: 연속 키보드 선택과 모션 줄이기를 유지한다
   });
   const tabs = page.getByRole("tablist", { name: "청약 상태" });
   const scrollCount = () => page.evaluate(() => (window as Window & { resultScrolls: ScrollToOptions[] }).resultScrolls.length);
-  await tabs.getByRole("tab", { name: /모집 중·예정/ }).click();
+  // A status tab leaves the saved list, so return to it before each keyboard transition.
+  const status = page.getByRole("combobox", { name: "목록 접수 상태 필터" });
+  await status.selectOption("upcoming");
   await expect.poll(scrollCount).toBeGreaterThanOrEqual(1);
-  for (const [key, name] of [["ArrowRight", "오늘 마감"], ["ArrowRight", "접수중"], ["End", "오픈 예정"], ["Home", "모집 중·예정"]]) {
+  for (const [from, key, value] of [
+    ["모집 중·예정", "ArrowRight", "today"], ["오늘 마감", "ArrowRight", "open"],
+    ["접수중", "End", "upcoming"], ["오픈 예정", "Home", "all"],
+  ]) {
+    const previous = await scrollCount();
+    await page.getByRole("button", { name: "관심청약 0개", exact: true }).click();
+    await expect.poll(scrollCount).toBeGreaterThan(previous);
+    const tab = tabs.getByRole("tab", { name: new RegExp(from) });
+    await tab.focus();
+    await expect(tab).toBeFocused();
     const before = await scrollCount();
     await page.keyboard.press(key);
-    const selected = tabs.getByRole("tab", { name: new RegExp(name) });
-    await expect(selected).toBeFocused();
-    await expect(selected).toHaveAttribute("aria-selected", "true");
-    // The previous scroll position can already match. Wait for this key's frame
-    // before issuing another key that would intentionally cancel its pending rAF.
+    await expect(status).toHaveValue(value);
     await expect.poll(scrollCount).toBeGreaterThan(before);
     await expectResultsVisible(page);
+    await expect(page.getByRole("region", { name: "청약 검색 결과", exact: true })).toBeFocused();
   }
   const calls = await page.evaluate(() => (window as Window & { resultScrolls: ScrollToOptions[] }).resultScrolls);
   expect(calls.length).toBeGreaterThanOrEqual(5);
@@ -86,7 +97,7 @@ test("탐색 이동: 응답을 기다리지 않고 이동하며 늦은 응답은
   await page.emulateMedia({ reducedMotion: "reduce" });
   const pending: Route[] = [];
   await setup(page, route => { pending.push(route); });
-  await page.getByRole("tab", { name: /접수중/ }).click();
+  await page.getByRole("combobox", { name: "목록 접수 상태 필터" }).selectOption("open");
   await expect(page.getByRole("status", { name: "청약 공고 불러오는 중" })).toBeVisible();
   await expectResultsVisible(page);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -100,7 +111,7 @@ for (const failure of [false, true]) test(`탐색 이동: ${failure ? "조회 �
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setup(page, route => route.fulfill(failure ? { status: 400, json: { detail: "조회 조건 확인 필요" } } : { json: result([]) }));
-  await page.getByRole("tab", { name: /접수중/ }).click();
+  await page.getByRole("combobox", { name: "목록 접수 상태 필터" }).selectOption("open");
   await expectResultsVisible(page);
   await expect(page.locator("#notice-results").getByRole("heading", { name: failure ? "공고를 불러오지 못했어요" : "조건에 맞는 공고가 없어요" })).toBeVisible();
 });
@@ -112,7 +123,9 @@ test("탐색 정리: 빠른 검색 없이 기존 검색 조건을 유지하고 �
   await expect(page.getByText("빠른 검색", { exact: true })).toHaveCount(0);
   await page.getByLabel("청약 검색어", { exact: true }).fill("서울");
   await page.getByLabel("목록 지역 필터", { exact: true }).selectOption("서울");
-  await page.getByLabel("목록 주택 유형 필터", { exact: true }).selectOption("아파트");
+  await page.getByRole("button", { name: /청약 필터 열기/ }).click();
+  await page.getByLabel("주택 유형 필터", { exact: true }).selectOption("아파트");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "청약 찾기", exact: true }).click();
   await expectResultsVisible(page);
   await expect(page.getByRole("region", { name: "청약 검색 결과", exact: true })).toBeFocused();
