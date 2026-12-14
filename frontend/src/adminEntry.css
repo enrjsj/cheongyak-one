@@ -1,0 +1,11 @@
+.admin-entry { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.admin-entry > section { display: grid; gap: 18px; width: min(100%, 390px); padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: white; }
+.admin-entry > section a { color: #3157ad; font-size: 14px; }
+.admin-entry h1 { margin: 0; color: var(--navy); font-size: 24px; }
+.admin-entry form, .admin-entry label { display: grid; gap: 10px; min-width: 0; }
+.admin-entry form { gap: 18px; }
+.admin-entry label { color: var(--navy-2); font-size: 14px; }
+.admin-entry input, .admin-entry > section button { border: 1px solid #cbd5e1; min-width: 0; border-radius: 9px; padding: 12px; font-size: 16px; }
+.admin-entry > section button { background: #3157ad; border: 0; color: white; font-weight: 600; }
+.admin-entry > section .secondary-button { color: var(--navy); background: var(--blue-soft); }
+.admin-entry > section [role="alert"] { color: #a02824; font-size: 14px; }

@@ -18,15 +18,18 @@ public class MemberNotificationEmailDispatcher {
 
     private final MemberNotificationRepository notificationRepository;
     private final MemberNotificationEmailDelivery emailDelivery;
+    private final MemberAccessPolicy access;
     private final Clock clock;
 
     public MemberNotificationEmailDispatcher(
             MemberNotificationRepository notificationRepository,
             MemberNotificationEmailDelivery emailDelivery,
+            MemberAccessPolicy access,
             Clock clock
     ) {
         this.notificationRepository = notificationRepository;
         this.emailDelivery = emailDelivery;
+        this.access = access;
         this.clock = clock;
     }
 
@@ -36,6 +39,7 @@ public class MemberNotificationEmailDispatcher {
     }
 
     public int deliverPendingEmails() {
+        if (!access.membersPublic()) return 0;
         var candidateIds = notificationRepository.findEmailDeliveryCandidateIds(
                 clock.instant(),
                 MAXIMUM_ATTEMPTS,

@@ -22,19 +22,22 @@ public class MemberNotificationWriter {
     private final SubscriptionNoticeRepository noticeRepository;
     private final MemberNotificationPreferenceRepository preferenceRepository;
     private final MemberDeviceTokenRepository deviceTokenRepository;
+    private final MemberAccessPolicy access;
 
     public MemberNotificationWriter(
             MemberNotificationRepository notificationRepository,
             MemberRepository memberRepository,
             SubscriptionNoticeRepository noticeRepository,
             MemberNotificationPreferenceRepository preferenceRepository,
-            MemberDeviceTokenRepository deviceTokenRepository
+            MemberDeviceTokenRepository deviceTokenRepository,
+            MemberAccessPolicy access
     ) {
         this.notificationRepository = notificationRepository;
         this.memberRepository = memberRepository;
         this.noticeRepository = noticeRepository;
         this.preferenceRepository = preferenceRepository;
         this.deviceTokenRepository = deviceTokenRepository;
+        this.access = access;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -54,7 +57,10 @@ public class MemberNotificationWriter {
         )) {
             return false;
         }
-        boolean pushDeliveryRequested = preferenceRepository.findByMember_Id(memberId)
+        // While public membership is paused, owner-only Kakao reminders must not queue
+        // email or push deliveries for the next public release.
+        boolean pushDeliveryRequested = access.membersPublic()
+                && preferenceRepository.findByMember_Id(memberId)
                 .map(preference -> preference.isAppPushEnabled())
                 .orElse(true)
                 && deviceTokenRepository.existsByMember_Id(memberId);
@@ -64,7 +70,7 @@ public class MemberNotificationWriter {
                 type,
                 eventDate,
                 now,
-                emailDeliveryRequested,
+                access.membersPublic() && emailDeliveryRequested,
                 pushDeliveryRequested
         ));
         return true;

@@ -31,6 +31,8 @@ management:
       enabled: false
 
 app:
+  # 공개 운영 중에는 기존 관리자만 로그인할 수 있다.
+  members-public: ${MEMBERS_PUBLIC:false}
   notice-sync:
     # 공고 전체 수집(특히 주택형·분양가 보강)은 외부 API를 여러 번 호출하므로
     # Render Free의 콜드 스타트 경로에서는 실행하지 않는다. 일일 동기화는 GitHub

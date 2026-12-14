@@ -27,6 +27,18 @@ for (const width of [320, 390, 768, 1440]) test(`탐색 개편 ${width}px: 사�
   await page.setViewportSize({ width, height: 900 });
   const { writes } = await setup(page);
   const card = page.locator('.application-card').first();
+  const [first, second, third] = await page.locator('.application-card').evaluateAll(cards =>
+    cards.map(card => card.getBoundingClientRect().toJSON()));
+  if (width > 760) {
+    expect(second.top).toBe(first.top);
+    expect(second.left).toBeGreaterThan(first.right);
+    expect(third.top).toBeGreaterThan(first.bottom);
+  } else {
+    expect(second.top).toBeGreaterThan(first.bottom);
+    expect(second.left).toBe(first.left);
+  }
+  const countdown = await card.locator('.notice-countdown').boundingBox();
+  expect(countdown!.height).toBeLessThan(64);
   await expect(card.locator('h3')).toHaveText(listings[0].title);
   await expect(card.locator('.notice-provider')).toHaveText('공급기관 공고문 확인');
   await expect(card.locator('.card-facts')).toContainText('분양가 5.9억 — 8.2억');
@@ -54,18 +66,25 @@ test('탐색 개편: 상단 검색과 PC 필터는 같은 조건을 API·URL·�
   await page.getByLabel('목록 지역 필터', { exact: true }).selectOption('서울');
   await expect(page.getByLabel('목록 지역 필터')).toHaveValue('서울');
   await expect.poll(() => searches.at(-1)?.searchParams.get('region')).toBe('서울');
-  await page.getByLabel('목록 주택 유형 필터').selectOption('아파트');
-  await expect(page.getByLabel('목록 주택 유형 필터')).toHaveValue('아파트');
+  const opener = page.getByRole('button', { name: /청약 필터 열기/ });
+  const dialog = page.getByRole('dialog', { name: '청약 조건 선택' });
+  const category = dialog.getByLabel('주택 유형 필터', { exact: true });
+  await opener.click();
+  await category.selectOption('아파트');
+  await expect(category).toHaveValue('아파트');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: '유형: 아파트 조건 해제' })).toBeVisible();
   await expect.poll(() => searches.at(-1)?.searchParams.get('category')).toBe('APARTMENT');
   await page.getByLabel('목록 공급 방식 필터').selectOption('SALE');
   await expect.poll(() => new URL(page.url()).searchParams.get('supplyType')).toBe('SALE');
-  await page.getByRole('button', { name: /청약 필터 열기/ }).click();
-  const dialog = page.getByRole('dialog', { name: '청약 조건 선택' });
+  await opener.click();
+  await expect(category).toHaveValue('아파트');
   await expect(dialog.getByLabel('지역 필터', { exact: true })).toHaveValue('서울');
   await expect(dialog.getByLabel('공급 방식 필터', { exact: true })).toHaveValue('SALE');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '검색 조건 전체 초기화', exact: true }).click();
   await expect(page.getByLabel('목록 지역 필터')).toHaveValue('전체');
-  await expect(page.getByLabel('목록 주택 유형 필터')).toHaveValue('전체');
   await expect(page.getByLabel('목록 공급 방식 필터')).toHaveValue('');
+  await opener.click();
+  await expect(category).toHaveValue('전체');
 });

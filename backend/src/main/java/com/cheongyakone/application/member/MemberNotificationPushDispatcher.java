@@ -18,15 +18,18 @@ public class MemberNotificationPushDispatcher {
     private static final int MAXIMUM_ATTEMPTS = 5;
     private final MemberNotificationRepository notificationRepository;
     private final MemberNotificationPushDelivery pushDelivery;
+    private final MemberAccessPolicy access;
     private final Clock clock;
 
     public MemberNotificationPushDispatcher(
             MemberNotificationRepository notificationRepository,
             MemberNotificationPushDelivery pushDelivery,
+            MemberAccessPolicy access,
             Clock clock
     ) {
         this.notificationRepository = notificationRepository;
         this.pushDelivery = pushDelivery;
+        this.access = access;
         this.clock = clock;
     }
 
@@ -40,6 +43,7 @@ public class MemberNotificationPushDispatcher {
     }
 
     public DispatchSummary deliverPendingPushesWithSummary() {
+        if (!access.membersPublic()) return new DispatchSummary(0, 0, 0, 0);
         var candidateIds = notificationRepository.findPushDeliveryCandidateIds(
                 clock.instant(), MAXIMUM_ATTEMPTS, PageRequest.of(0, BATCH_SIZE)
         );

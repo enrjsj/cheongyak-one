@@ -32,7 +32,7 @@ class MemberNotificationPushDispatcherTest {
     private final MemberNotificationPushDelivery delivery = mock(MemberNotificationPushDelivery.class);
     private final Instant now = Instant.parse("2026-10-04T00:00:00Z");
     private final MemberNotificationPushDispatcher dispatcher = new MemberNotificationPushDispatcher(
-            repository, delivery, Clock.fixed(now, ZoneOffset.UTC));
+            repository, delivery, new MemberAccessPolicy(true), Clock.fixed(now, ZoneOffset.UTC));
 
     @Test void oneTransactionFailureDoesNotBlockLaterNotificationsOrLeakDetails() {
         when(repository.findPushDeliveryCandidateIds(now, 5, PageRequest.of(0, 50))).thenReturn(List.of(1L, 2L, 3L));

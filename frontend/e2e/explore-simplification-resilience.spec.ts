@@ -31,7 +31,7 @@ for (const width of process.env.IPHONE_TEST ? [320, 390] : [320, 390, 768, 1000,
     await expect(page.getByRole('search').getByRole('combobox')).toHaveCount(0);
     const opener = page.getByRole('button', { name: /청약 필터 열기/ });
     await expect(opener).toHaveCount(1);
-    await expect(page.getByLabel('목록 지역 필터')).toBeVisible({ visible: width > 1000 });
+    await expect(page.getByLabel('목록 지역 필터')).toBeVisible();
     await opener.click();
     const dialog = page.getByRole('dialog', { name: '청약 조건 선택' });
     await expect(dialog.getByText(/선택한 조건은 바로 적용/)).toBeVisible();
@@ -108,7 +108,7 @@ test('관심청약은 일반 조건과 독립적으로 마감 공고·다음 페
   expect(searches.filter(url => url.searchParams.has('ids'))).toHaveLength(savedRequests.length);
   await page.getByRole('button', { name: '공고 탐색으로 돌아가기' }).click();
   await expect(page.getByRole('heading', { name: publicNotice.title, exact: true })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /접수중/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('목록 접수 상태 필터', { exact: true })).toHaveValue('open');
   await expect.poll(() => searches.some(url => !url.searchParams.has('ids') && url.searchParams.get('keyword') === '새 검색' && url.searchParams.get('status') === 'OPEN' && url.searchParams.get('maxArea') === '84.5')).toBe(true);
   expect(new URL(page.url()).searchParams.get('sort')).toBe('PRICE_ASC');
 });

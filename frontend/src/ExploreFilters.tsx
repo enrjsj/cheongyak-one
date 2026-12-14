@@ -20,7 +20,7 @@ export default function ExploreFilters({ children, activeCount, minPrice, maxPri
     </select></label>
     </div>
     <p className="filter-budget-help">분양가·임대보증금 등 공고 금액 기준입니다. 월 임대료는 원문에서 확인하세요.</p>
-    <div className="explore-filter-more"><button type="button" aria-label={`청약 필터 열기${activeCount > 0 ? ` ${activeCount}개 적용됨` : ""}`} onClick={event => { event.currentTarget.focus({ preventScroll: true }); onMore(); }}>주택 유형·금액·면적 상세 설정 <Icon name="arrow" /></button><p>금액 범위를 직접 입력하고 조건을 저장할 수 있어요.</p></div>
+    <div className="explore-filter-more"><button type="button" aria-label={`청약 필터 열기${activeCount > 0 ? ` ${activeCount}개 적용됨` : ""}`} onClick={event => { event.currentTarget.focus({ preventScroll: true }); onMore(); }}>주택 유형·금액·면적 상세 설정 <Icon name="arrow" /></button><p>원하는 금액과 면적 범위를 직접 입력할 수 있어요.</p></div>
     {children}
   </section>;
 }
