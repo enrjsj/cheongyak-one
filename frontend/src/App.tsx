@@ -266,9 +266,8 @@ export default function Home() {
   const [noticeTotal, setNoticeTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState("");
-  const [moreMessage, setMoreMessage] = useState("");
+  const [noNewNotices, setNoNewNotices] = useState(false);
   const [moreEnded, setMoreEnded] = useState(false);
-  const [firstAddedNoticeId, setFirstAddedNoticeId] = useState<number>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [loadRetryPending, setLoadRetryPending] = useState(false);
@@ -696,15 +695,17 @@ export default function Home() {
     return () => { window.clearTimeout(timer); if (retryTimer) window.clearTimeout(retryTimer); controller.abort(); };
   }, [online, listRequestKey, savedOnly, loadVersion]);
 
+  const hasMoreNotices = !moreEnded && notices.length < noticeTotal;
+  const needsListRefresh = moreEnded && (noNewNotices || notices.length < noticeTotal);
+
   const loadMoreNotices = async () => {
     if (!online) return;
-    if (moreRequest.current || loadingMore || loading || moreEnded || notices.length >= noticeTotal) return;
+    if (moreRequest.current || loadingMore || loading || !hasMoreNotices) return;
     const controller = new AbortController();
     moreRequest.current = controller;
     setLoadingMore(true);
     setMoreError("");
-    setMoreMessage("");
-    setFirstAddedNoticeId(undefined);
+    setNoNewNotices(false);
     try {
       const page = await fetchNoticePage({ ...currentListRequest(), page: noticePage + 1 }, controller.signal);
       if (controller.signal.aborted || moreRequest.current !== controller) return;
@@ -712,8 +713,7 @@ export default function Home() {
       setNotices(merged.items);
       setNoticeTotal(page.totalElements);
       setMoreEnded(page.content.length === 0 || page.number + 1 >= page.totalPages);
-      setMoreMessage(merged.added.length ? `공고 ${merged.added.length}건을 추가로 불러왔습니다.` : "추가로 표시할 공고가 없습니다. 최신 목록이 필요하면 다시 불러오세요.");
-      setFirstAddedNoticeId(merged.added[0]?.id);
+      setNoNewNotices(merged.added.length === 0);
       setNoticePage(page.number);
       setKnownNotices((known) => {
         const next = new Map(known);
@@ -722,7 +722,7 @@ export default function Home() {
       });
     } catch (error) {
       if (controller.signal.aborted || moreRequest.current !== controller) return;
-      setMoreError(error instanceof Error ? error.message : "다음 공고를 불러오지 못했습니다.");
+      setMoreError(error instanceof Error && error.message ? error.message : "다음 공고를 불러오지 못했습니다.");
     } finally {
       if (moreRequest.current === controller) { moreRequest.current = null; setLoadingMore(false); }
     }
@@ -733,9 +733,8 @@ export default function Home() {
     moreRequest.current = null;
     setLoadingMore(false);
     setMoreError("");
-    setMoreMessage("");
+    setNoNewNotices(false);
     setMoreEnded(false);
-    setFirstAddedNoticeId(undefined);
     return () => { moreRequest.current?.abort(); };
   }, [online, listRequestKey, savedOnly, loadVersion]);
 
@@ -2115,18 +2114,24 @@ export default function Home() {
             ) : (
               <div className="empty-state">
                 <span className="empty-icon"><Icon name={savedOnly ? "bookmark" : "search"} /></span>
-                <h3>{savedOnly && notices.length < noticeTotal && !moreEnded ? "불러온 공고에서는 일치 항목이 없어요" : savedOnly ? favoriteKeyword ? "검색 조건에 맞는 관심청약이 없어요" : favoriteProgressFilter === "ALL" ? "저장한 관심청약이 없어요" : favoriteProgressFilter === "INCOMPLETE" ? "확인 항목이 남은 관심청약이 없어요" : favoriteProgressFilter === "URGENT" ? "마감이 임박한 관심청약이 없어요" : favoriteProgressFilter === "RESULT_DUE" ? "확인이 필요한 당첨 발표가 없어요" : applicationResultFromFilter(favoriteProgressFilter) ? "선택한 신청 결과의 관심청약이 없어요" : "선택한 준비 상태의 관심청약이 없어요" : "조건에 맞는 공고가 없어요"}</h3>
-                <p>{savedOnly && notices.length < noticeTotal && !moreEnded ? "아래 더보기로 나머지 관심 공고를 확인하거나 검색·준비 상태를 바꿔보세요." : savedOnly ? favoriteKeyword ? "공고명·지역 또는 작성한 메모를 바꿔 검색해 보세요." : favoriteProgressFilter === "ALL" ? "관심 있는 공고의 북마크를 눌러 모아보세요." : favoriteProgressFilter === "INCOMPLETE" ? "현재 보이는 관심청약의 체크리스트를 모두 완료했어요." : favoriteProgressFilter === "URGENT" ? "현재 접수 마감 3일 이내인 관심청약이 없습니다." : favoriteProgressFilter === "RESULT_DUE" ? "당첨 발표일이 지난 신청 건의 결과를 모두 기록했어요." : applicationResultFromFilter(favoriteProgressFilter) ? "신청 결과를 기록한 뒤 다시 확인해 보세요." : "다른 준비 상태를 선택하거나 전체 관심청약을 확인해 보세요." : "검색어나 지역·유형 필터를 조금 넓혀보세요."}</p>
+                <h3>{savedOnly && hasMoreNotices ? "불러온 공고에서는 일치 항목이 없어요" : savedOnly ? favoriteKeyword ? "검색 조건에 맞는 관심청약이 없어요" : favoriteProgressFilter === "ALL" ? "저장한 관심청약이 없어요" : favoriteProgressFilter === "INCOMPLETE" ? "확인 항목이 남은 관심청약이 없어요" : favoriteProgressFilter === "URGENT" ? "마감이 임박한 관심청약이 없어요" : favoriteProgressFilter === "RESULT_DUE" ? "확인이 필요한 당첨 발표가 없어요" : applicationResultFromFilter(favoriteProgressFilter) ? "선택한 신청 결과의 관심청약이 없어요" : "선택한 준비 상태의 관심청약이 없어요" : "조건에 맞는 공고가 없어요"}</h3>
+                <p>{savedOnly && hasMoreNotices ? "아래 더보기로 나머지 관심 공고를 확인하거나 검색·준비 상태를 바꿔보세요." : savedOnly ? favoriteKeyword ? "공고명·지역 또는 작성한 메모를 바꿔 검색해 보세요." : favoriteProgressFilter === "ALL" ? "관심 있는 공고의 북마크를 눌러 모아보세요." : favoriteProgressFilter === "INCOMPLETE" ? "현재 보이는 관심청약의 체크리스트를 모두 완료했어요." : favoriteProgressFilter === "URGENT" ? "현재 접수 마감 3일 이내인 관심청약이 없습니다." : favoriteProgressFilter === "RESULT_DUE" ? "당첨 발표일이 지난 신청 건의 결과를 모두 기록했어요." : applicationResultFromFilter(favoriteProgressFilter) ? "신청 결과를 기록한 뒤 다시 확인해 보세요." : "다른 준비 상태를 선택하거나 전체 관심청약을 확인해 보세요." : "검색어나 지역·유형 필터를 조금 넓혀보세요."}</p>
                 <button type="button" onClick={() => { document.getElementById("applications")?.focus({ preventScroll: true }); if (savedOnly) { if (favoriteProgressFilter !== "ALL" || favoriteKeyword) { setFavoriteProgressFilter("ALL"); setFavoriteKeyword(""); } else { setSavedOnly(false); resetVisible(); scrollToResults(); } return; } resetSearchConditions(); }}>{savedOnly && (favoriteProgressFilter !== "ALL" || favoriteKeyword) ? "전체 관심청약 보기" : savedOnly ? "이전 검색으로 돌아가기" : "전체 청약 보기"}</button>
               </div>
             )}
-            {(!loading && !loadRetryPending && (!loadError || cachedListShownAt)) && (
+            {!loading && !loadRetryPending && (!loadError || cachedListShownAt) && (hasMoreNotices || needsListRefresh) && (
               <div className="pagination-feedback">
-                {moreError && <p role="alert">다음 공고를 불러오지 못했습니다. 현재 목록은 유지됩니다. {moreError}</p>}
-                <p role="status" aria-live="polite" aria-atomic="true">{loadingMore ? "다음 공고를 불러오는 중입니다." : moreMessage}</p>
-                {firstAddedNoticeId && visible.some(item => item.id === firstAddedNoticeId) && <button type="button" onClick={() => document.getElementById(`notice-card-${firstAddedNoticeId}`)?.focus()}>새로 불러온 공고로 이동</button>}
-                {moreEnded && <button type="button" disabled={!online || loading} onClick={retryNoticeLoad}>목록 새로고침</button>}
-                {(notices.length < noticeTotal || moreMessage) && <button className="more-button" type="button" onClick={() => void loadMoreNotices()} disabled={loadingMore || loading || !online || moreEnded || notices.length >= noticeTotal}>{loadingMore ? "불러오는 중" : moreEnded || notices.length >= noticeTotal ? "추가 조회 완료" : moreError ? "다음 공고 다시 불러오기" : `다음 ${Math.min(NOTICE_PAGE_SIZE, noticeTotal - notices.length)}건 더보기`} <Icon name="arrow" /></button>}
+                {moreError && <p role="alert">{moreError} 현재 목록은 유지됩니다.</p>}
+                {needsListRefresh ? <>
+                  <p role="status">{noNewNotices ? "추가로 표시할 공고가 없습니다." : "일부 공고를 불러오지 못했습니다."}</p>
+                  <button type="button" disabled={!online} onClick={retryNoticeLoad}>목록 새로고침</button>
+                </> : <>
+                  {noNewNotices && <p role="status">이미 표시된 공고입니다. 다음 페이지를 확인해 보세요.</p>}
+                  <button className="more-button" type="button" onClick={() => void loadMoreNotices()} disabled={loadingMore || !online} aria-busy={loadingMore}>
+                    {loadingMore ? "불러오는 중" : moreError ? "다음 공고 다시 불러오기" : `다음 ${Math.min(NOTICE_PAGE_SIZE, noticeTotal - notices.length)}건 더보기`}
+                    {!loadingMore && <Icon name="arrow" />}
+                  </button>
+                </>}
               </div>
             )}
             </div>

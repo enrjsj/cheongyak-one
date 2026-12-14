@@ -15,6 +15,7 @@ export type Application = NoticeSummary & {
   period: string;
   dday: string;
   priceLabel: string;
+  priceValue: string;
   price: string;
   scale: string;
   fit: string;
@@ -67,6 +68,14 @@ export function formatPeriod(start?: string, end?: string, winner?: string): str
   if (hasEnd) return `${formatShortDate(end)} 접수 마감`;
   if (dateValue(winner) !== undefined) return `당첨 발표 ${formatShortDate(winner)}`;
   return "세부 일정은 공고문 확인";
+}
+
+export function formatCardPeriod(start?: string, end?: string): string {
+  const from = dateValue(start) === undefined ? undefined : start;
+  const to = dateValue(end) === undefined ? undefined : end;
+  if ((!from && !to) || (from && to && from > to)) return "공고문 확인";
+  if (from && from === to) return from.replaceAll("-", ".");
+  return `${from?.replaceAll("-", ".") ?? "시작일 미확인"} — ${to?.replaceAll("-", ".") ?? "종료일 미확인"}`;
 }
 
 export function formatMoveInMonth(value?: string): string {
@@ -235,11 +244,17 @@ export function toApplication(notice: NoticeSummary): Application {
   const maxPrice = reversedPrice ? undefined : formatWon(notice.maxPrice);
   const publicRental = notice.housingCategory === "PUBLIC_RENTAL";
   const priceLabel = noticePriceLabel(notice);
-  const price = minPrice && maxPrice
-    ? `${priceLabel} ${minPrice} — ${maxPrice}`
-    : minPrice ? `${publicRental ? "최소 임대보증금" : priceLabel} ${minPrice}부터`
-      : maxPrice ? `${priceLabel} 최대 ${maxPrice} · 최소 미확인`
-        : `${priceLabel}${priceLabel === "분양가" ? "는" : "은"} 공고문 확인`;
+  let priceValue = "공고문 확인";
+  if (minPrice && maxPrice) {
+    // Two different prices may round to the same amount in 억 or 만원.
+    if (notice.minPrice === notice.maxPrice) priceValue = minPrice;
+    else if (minPrice === maxPrice) priceValue = `${notice.minPrice!.toLocaleString("ko-KR")}원 — ${notice.maxPrice!.toLocaleString("ko-KR")}원`;
+    else priceValue = `${minPrice} — ${maxPrice}`;
+  } else if (minPrice) priceValue = `${minPrice}부터`;
+  else if (maxPrice) priceValue = `최대 ${maxPrice} · 최소 미확인`;
+  const price = minPrice || maxPrice
+    ? `${publicRental && !maxPrice ? "최소 임대보증금" : priceLabel} ${priceValue}`
+    : `${priceLabel}${priceLabel === "분양가" ? "는" : "은"} ${priceValue}`;
   const category = isHappyHousingNotice(notice) ? "행복주택" : CATEGORY_LABELS[notice.housingCategory];
   const sourceName = notice.sourceSystem === "MYHOME_PUBLIC_RENTAL" ? "마이홈포털" : "청약홈";
 
@@ -253,6 +268,7 @@ export function toApplication(notice: NoticeSummary): Application {
     period: formatPeriod(notice.applyStartDate, notice.applyEndDate, notice.winnerAnnounceDate),
     dday: remaining === undefined ? "일정 확인" : remaining === 0 ? "D-DAY" : remaining > 0 ? `D-${remaining}` : "마감",
     priceLabel,
+    priceValue,
     price,
     scale: notice.totalUnits ? `총 ${notice.totalUnits.toLocaleString("ko-KR")}세대 공급` : "공급 규모는 공고문 확인",
     fit: notice.sourceSystem === "MYHOME_PUBLIC_RENTAL"

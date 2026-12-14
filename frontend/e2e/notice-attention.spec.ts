@@ -34,6 +34,9 @@ for (const width of [320, 390, 1440]) test(`공고 상태와 임박 일정은 �
   await expect(card(904)).not.toHaveClass(/schedule-near/);
   await expect(card(905).locator('.notice-countdown')).toContainText('공고문 확인');
   await expect(card(905).locator('time')).toHaveCount(0);
+  await expect(card(901).locator('.notice-countdown span')).toHaveCount(0);
+  await expect(card(906).locator('.notice-status')).toHaveText('접수 마감');
+  await expect(card(906).locator('.notice-countdown')).toHaveCount(0);
   await expect(card(906)).not.toHaveClass(/schedule-near/);
   const colors = await Promise.all([901, 902, 903].map(id => card(id).locator('.notice-status').evaluate(el => getComputedStyle(el).backgroundColor)));
   expect(new Set(colors).size).toBe(3);

@@ -936,7 +936,7 @@ test("요청 복구: 더보기 중 정렬 변경은 이전 페이지와 중복 �
   await expect(more).toBeEnabled(); expect(moreCalls).toBe(1);
 });
 
-test("목록 탐색: 더보기 실패 후 재시도는 목록을 유지하고 중복 공고 없이 이동한다", async ({ page }) => {
+test("목록 탐색: 더보기 재시도 후 중복과 성공 안내 없이 새 공고만 이어진다", async ({ page }) => {
   await mockPublicApi(page); let attempts = 0;
   await page.route("**/api/v1/notices?**", route => {
     const isMore = new URL(route.request().url()).searchParams.get("page") === "1";
@@ -951,11 +951,12 @@ test("목록 탐색: 더보기 실패 후 재시도는 목록을 유지하고 �
   await expect(page.getByRole("article", { name: notice.title })).toHaveCount(1);
   await page.getByRole("button", { name: "다음 공고 다시 불러오기" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.getByText("공고 1건을 추가로 불러왔습니다.", { exact: true })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(2);
-  await page.getByRole("button", { name: "새로 불러온 공고로 이동" }).click();
-  await expect(page.getByRole("article", { name: "추가 공고", exact: true })).toBeFocused();
-  await expect(page.getByRole("button", { name: "추가 조회 완료" })).toBeDisabled();
+  await expect(page.getByRole("article").last()).toHaveAccessibleName("추가 공고");
+  await expect(page.getByText(/건을 추가로 불러왔습니다/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "새로 불러온 공고로 이동" })).toHaveCount(0);
+  await expect(page.locator(".pagination-feedback")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /건 더보기|추가 조회 완료|목록 새로고침/ })).toHaveCount(0);
   expect(attempts).toBe(2);
 });
 
@@ -973,6 +974,25 @@ test("목록 탐색: 더보기 오류는 조건 변경 시 지워진다", async 
   await expect(page.getByRole("button", { name: /건 더보기/ })).toBeEnabled();
 });
 
+test("목록 탐색: 중복 페이지를 지나 마지막 공고가 누락되면 새로고침만 제공한다", async ({ page }) => {
+  await mockPublicApi(page);
+  await page.route("**/api/v1/notices?**", route => {
+    const number = Number(new URL(route.request().url()).searchParams.get("page"));
+    const content = number === 2 ? [{ ...notice, id: 2, title: "남은 공고" }] : [notice];
+    return route.fulfill({ json: { content, number, size: 1, totalElements: 3, totalPages: 3 } });
+  });
+  await page.goto("/");
+  const more = page.getByRole("button", { name: /건 더보기/ });
+  await more.click();
+  await expect(page.getByText(/이미 표시된 공고입니다/)).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await more.click();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await expect(page.getByText("일부 공고를 불러오지 못했습니다.")).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "목록 새로고침", exact: true })).toBeEnabled();
+});
+
 test("목록 탐색: 빈 추가 페이지는 반복 요청 대신 목록 새로고침을 제공한다", async ({ page }) => {
   await mockPublicApi(page); let moreCalls = 0;
   await page.route("**/api/v1/notices?**", route => {
@@ -982,7 +1002,7 @@ test("목록 탐색: 빈 추가 페이지는 반복 요청 대신 목록 새로�
   });
   await page.goto("/"); await page.getByRole("button", { name: /건 더보기/ }).click();
   await expect(page.getByText(/추가로 표시할 공고가 없습니다/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "추가 조회 완료" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /건 더보기|추가 조회 완료/ })).toHaveCount(0);
   await page.getByRole("button", { name: "목록 새로고침", exact: true }).click();
   await expect(page.getByText(/추가로 표시할 공고가 없습니다/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /건 더보기/ })).toBeEnabled();

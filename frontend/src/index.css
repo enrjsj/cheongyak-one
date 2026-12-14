@@ -1035,7 +1035,9 @@ footer { background: var(--navy); color: white; }
 .connection-banner { padding: 16px 24px; background: #f5f5f5; color: #333333; line-height: 1.6; overflow-wrap: anywhere; }
 .connection-banner p { margin: 4px 0; }
 .pagination-feedback { margin-top: 12px; color: #444444; line-height: 1.6; }
-.pagination-feedback p:empty { display: none; }
+.pagination-feedback p { margin: 0 0 8px; font-size: 14px; word-break: keep-all; }
+.pagination-feedback .more-button { margin: 0; }
+.pagination-feedback .more-button .icon { transform: rotate(90deg); }
 .pagination-feedback [role="alert"] { color: #525252; }
 .pagination-feedback > button:not(.more-button) { min-height: 44px; padding: 10px 14px; margin: 4px 8px 4px 0; background: white; border: 1px solid #d4d4d4; border-radius: 8px; color: #444444; }
 .application-card:focus, #applications:focus-visible { outline: 3px solid #999999; outline-offset: 4px; }

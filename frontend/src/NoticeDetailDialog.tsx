@@ -72,7 +72,7 @@ export default function NoticeDetailDialog({ detailApplication, selectedDetail, 
             <div className="detail-grid">
               <div><span>위치</span><strong>{detailApplication.location}</strong></div><div><span>주택 유형</span><strong>{detailApplication.type}</strong></div>
               <div><span>공고일</span><strong>{formatShortDate(detailApplication.noticeDate)}</strong></div><div><span>공급 규모</span><strong>{detailApplication.scale}</strong></div>
-              <div><span>{detailApplication.priceLabel}</span><strong>{detailApplication.price}</strong></div>{isHappyHousingNotice(detailApplication) && <div><span>월 임대료</span><strong>원문 공고 확인</strong></div>}<div><span>당첨 발표</span><strong>{formatShortDate(detailApplication.winnerAnnounceDate)}</strong></div>
+              <div><span>{detailApplication.priceLabel}</span><strong>{detailApplication.priceValue}</strong></div>{isHappyHousingNotice(detailApplication) && <div><span>월 임대료</span><strong>원문 공고 확인</strong></div>}<div><span>당첨 발표</span><strong>{formatShortDate(detailApplication.winnerAnnounceDate)}</strong></div>
             </div>
             {selectedDetail && !detailLoading && !detailError && <NoticeSchedulePanel key={`schedule-${selectedDetail.id}`} notice={selectedDetail} />}
             {selectedDetail && !detailLoading && !detailError && <NoticeQualityPanel notice={selectedDetail} />}
