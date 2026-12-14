@@ -75,6 +75,9 @@ test("관심 첫 페이지 검색이 0건이어도 다음 페이지에서 일치
   await page.getByRole("button", { name: "다음 12건 더보기" }).click();
   await expect(page.getByRole("article", { name: "다음페이지 대상", exact: true })).toBeVisible();
   await expect(page.locator(".result-summary")).toHaveText("불러온 24건 중 조건에 맞는 공고 1건");
+  await expect(page.getByText(/건을 추가로 불러왔습니다/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "새로 불러온 공고로 이동" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "다음 12건 더보기" })).toBeEnabled();
 });
 
 test("최근 기록 실패도 표시하고 삭제를 유지하며 재조회·전체 삭제를 지원한다", async ({ page }) => {

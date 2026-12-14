@@ -51,7 +51,8 @@ for (const width of process.env.IPHONE_TEST ? [390] : [390, 1440]) {
     await expect(page.getByRole('button', { name: '공급: 행복주택 조건 해제', exact: true })).toBeVisible();
     const card = page.locator('#notice-card-901');
     await expect(card).toContainText('행복주택');
-    await expect(card.locator('.notice-price')).toContainText('최소 임대보증금 2,500만원부터');
+    await expect(card.locator('.notice-price dt')).toHaveText('임대보증금');
+    await expect(card.locator('.notice-price dd')).toHaveText('2,500만원부터 월 임대료는 원문 확인');
     await expect(card.locator('.notice-price')).toContainText('월 임대료는 원문 확인');
     await card.locator('.bookmark').click();
     await expect(card.locator('.bookmark')).toHaveAttribute('aria-pressed', 'true');

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatWon } from "../src/noticePresentation.ts";
+import { formatCardPeriod, formatWon } from "../src/noticePresentation.ts";
 
 test('invalid prices do not display as real amounts; zero remains valid', () => {
   for (const value of [-1, NaN, Infinity]) assert.equal(formatWon(value), undefined);
@@ -66,4 +66,23 @@ test("invalid deadlines become unknown instead of a fabricated closed countdown"
   const result = toApplication({ id: 1, title: "일정 미확인", sourceSystem: "REB_APT", housingCategory: "APARTMENT", status: "OPEN", applyEndDate: "2026-02-30", syncedAt: "2026-10-09T00:00:00Z" });
   assert.equal(result.dday, "일정 확인");
   assert.equal(result.period, "세부 일정은 공고문 확인");
+});
+
+test("card periods show a single day once and never display an impossible range", () => {
+  assert.equal(formatCardPeriod("2026-12-14", "2026-12-14"), "2026.12.14");
+  assert.equal(formatCardPeriod("2026-12-14", "2026-12-15"), "2026.12.14 — 2026.12.15");
+  assert.equal(formatCardPeriod("2026-12-14", "2026-12-12"), "공고문 확인");
+  assert.equal(formatCardPeriod("2026-02-30", "2026-12-12"), "시작일 미확인 — 2026.12.12");
+  assert.equal(formatCardPeriod(), "공고문 확인");
+});
+
+test("price values omit the label and collapse only genuinely identical prices", () => {
+  const range = (minPrice, maxPrice) => toApplication({ housingCategory: "APARTMENT", minPrice, maxPrice });
+  assert.equal(range(500000000, 500000000).priceValue, "5억");
+  assert.equal(range(501000000, 502000000).priceValue, "501,000,000원 — 502,000,000원");
+  assert.equal(range(500000000, 600000000).priceValue, "5억 — 6억");
+  assert.equal(range(0, 0).priceValue, "0만원");
+  assert.equal(range(200, 100).priceValue, "공고문 확인");
+  assert.equal(range(undefined, 72000000).priceValue, "최대 7,200만원 · 최소 미확인");
+  assert.equal(range(500000000, undefined).priceValue, "5억부터");
 });
