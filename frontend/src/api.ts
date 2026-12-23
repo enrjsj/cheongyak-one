@@ -529,6 +529,7 @@ function demoJson<T>(url: string, init: RequestInit): T {
     const category = parsed.searchParams.get("category");
     const status = parsed.searchParams.get("status");
     const region = parsed.searchParams.get("region");
+    const activeOnly = parsed.searchParams.get("activeOnly") === "true";
     const endingToday = parsed.searchParams.get("endingToday") === "true";
     const ids = parsed.searchParams.getAll("ids").map(Number);
     const page = Number(parsed.searchParams.get("page") ?? 0);
@@ -536,6 +537,7 @@ function demoJson<T>(url: string, init: RequestInit): T {
     const filtered = DEMO_NOTICES.filter((notice) =>
       (!keyword || `${notice.title} ${notice.address ?? ""}`.toLowerCase().includes(keyword)) &&
       (!category || notice.housingCategory === category) && (!status || notice.status === status) &&
+      (!activeOnly || notice.status === "OPEN" || notice.status === "UPCOMING") &&
       (!region || notice.regionCode === region) && (!endingToday || notice.applyEndDate === "2026-09-09") &&
       (!ids.length || ids.includes(notice.id)));
     const content = filtered.slice(page * size, (page + 1) * size);

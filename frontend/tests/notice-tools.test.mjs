@@ -85,11 +85,11 @@ test("notice search URL restores valid filters and drops invalid values", () => 
     maxPriceManwon: 60000,
     minArea: 59,
     maxArea: 84,
-    includeClosed: true,
+    includeClosed: false,
     sort: "DEADLINE",
   });
   assert.equal(new URL(sharedUrl).searchParams.get("notice"), "7");
-  assert.deepEqual(noticeSearchStateFromSearch("?status=closed&category=HOUSE&sort=NEW"), {
+  assert.deepEqual(noticeSearchStateFromSearch("?status=invalid&category=HOUSE&sort=NEW"), {
     query: "",
     status: "all",
     includeClosed: false,
@@ -169,4 +169,15 @@ test("calendar export keeps leap and year boundaries for partial schedules", () 
   const calendar = buildNoticeCalendar([{ ...baseNotice, applyStartDate: "2028-02-29", applyEndDate: undefined, winnerAnnounceDate: "2028-12-31" }]);
   assert.match(calendar, /DTSTART;VALUE=DATE:20280229\r\nDTEND;VALUE=DATE:20280301/);
   assert.match(calendar, /DTSTART;VALUE=DATE:20281231\r\nDTEND;VALUE=DATE:20290101/);
+});
+
+test("closed-only search survives sharing and recent searches without combining conflicting filters", () => {
+  const state = noticeSearchStateFromSearch("?status=closed&includeClosed=true&supplyType=HAPPY_HOUSING");
+  assert.equal(state.status, "closed");
+  assert.equal(state.includeClosed, false);
+  const url = new URL(noticeSearchUrl("https://example.com/?includeClosed=true", state));
+  assert.equal(url.searchParams.has("includeClosed"), false);
+  assert.deepEqual(noticeSearchStateFromSearch(url.search), state);
+  assert.deepEqual(updateRecentNoticeSearches([], state, 500)[0].state, state);
+  assert.equal(noticeSearchStateFromSearch("?includeClosed=true").includeClosed, true);
 });

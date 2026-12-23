@@ -71,8 +71,6 @@ button:disabled { cursor: not-allowed; }
 .sort-control select { border: 0; min-width: 105px; background: transparent; color: #525252; }
 .sort-control > span { display: none; }
 .filter-button { background: #fff; color: var(--blue); border: 1px solid #cccccc; }
-.closed-notice-toggle { background: white; color: #666666; }
-.closed-notice-toggle.selected { background: var(--blue-soft); color: var(--primary); border-color: #d2dffc; }
 .search-share-button { color: #737373; background: white; }
 
 /* Each breakpoint has one filter entry; selected values are shown once, as removable chips. */

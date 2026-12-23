@@ -198,7 +198,7 @@ public class MemberRecommendationService {
         return new MemberRecommendationResponse(
                 Math.min(score, 100),
                 List.copyOf(reasons),
-                NoticeSummaryResponse.from(notice)
+                NoticeSummaryResponse.from(notice, today)
         );
     }
 

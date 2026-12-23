@@ -1,5 +1,7 @@
 package com.cheongyakone;
 
+import com.cheongyakone.api.NoticeSearchFacetsResponse;
+import com.cheongyakone.api.NoticeSummaryResponse;
 import com.cheongyakone.application.NoticeMatchCriteria;
 import com.cheongyakone.application.NoticeQueryService;
 import com.cheongyakone.domain.notice.*;
@@ -8,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,7 +22,78 @@ import static org.assertj.core.api.Assertions.assertThat;
 abstract class NoticeMatchingContract extends PersistenceSafetyContract {
     @Autowired SubscriptionNoticeRepository matchingNotices;
     @Autowired NoticeQueryService noticeQueries;
+    @Autowired NoticeChangeHistoryRepository matchingChanges;
+    @Autowired SubscriptionNoticeUnitTypeRepository matchingUnits;
+    @Autowired Clock serviceClock;
     @Autowired com.cheongyakone.application.admin.NoticeSupplierQualityService supplierQuality;
+
+    @Test @Transactional
+    void koreanMidnightClosesStalePublicRentalsBeforePagingWithoutChangingSnapshots() {
+        String region = "마감" + UUID.randomUUID().toString().substring(0, 8);
+        LocalDate deadline = LocalDate.of(2026, 12, 16);
+        var closing = rental(region, NoticeStatus.OPEN, deadline);
+        var staleUpcoming = rental(region, NoticeStatus.UPCOMING, deadline.minusDays(1));
+        var open = rental(region, NoticeStatus.OPEN, deadline.plusDays(1));
+        var upcoming = rental(region, NoticeStatus.UPCOMING, deadline.plusDays(5));
+        var unknown = rental(region, NoticeStatus.OPEN, null);
+        var closed = rental(region, NoticeStatus.CLOSED, deadline.plusDays(1));
+        var announced = rental(region, NoticeStatus.ANNOUNCED, deadline.minusDays(1));
+        entities.flush();
+        entities.clear();
+
+        Instant midnight = Instant.parse("2026-12-16T15:00:00Z");
+        var before = queriesAt(midnight.minusSeconds(1));
+        assertThat(before.findById(closing.getId()).status()).isEqualTo(NoticeStatus.OPEN);
+        assertThat(before.findFacets(null, SupplyType.HAPPY_HOUSING, null, region, null, null, null, null))
+                .isEqualTo(new NoticeSearchFacetsResponse(7, 1, 3, 1));
+
+        var after = queriesAt(midnight);
+        assertThat(after.findById(closing.getId()).status()).isEqualTo(NoticeStatus.CLOSED);
+        assertThat(after.findById(staleUpcoming.getId()).status()).isEqualTo(NoticeStatus.CLOSED);
+        assertThat(after.findById(announced.getId()).status()).isEqualTo(NoticeStatus.ANNOUNCED);
+        assertThat(after.findFacets(null, SupplyType.HAPPY_HOUSING, null, region, null, null, null, null))
+                .isEqualTo(new NoticeSearchFacetsResponse(7, 1, 2, 1));
+
+        var active = after.findNotices(null, SupplyType.HAPPY_HOUSING, null, null, region,
+                null, null, null, null, null, false, true, "DEADLINE", 0, 1);
+        assertThat(active.getTotalElements()).isEqualTo(3);
+        assertThat(active.getContent()).extracting(NoticeSummaryResponse::id).containsExactly(open.getId());
+        assertThat(after.findNotices(null, null, null, null, region,
+                null, null, null, null, null, true, false, "DEADLINE", 0, 10).getContent())
+                .extracting(NoticeSummaryResponse::id).containsExactly(open.getId());
+        assertThat(statusRows(after, region, NoticeStatus.OPEN)).extracting(NoticeSummaryResponse::id)
+                .containsExactlyInAnyOrder(open.getId(), unknown.getId());
+        assertThat(statusRows(after, region, NoticeStatus.UPCOMING)).extracting(NoticeSummaryResponse::id)
+                .containsExactly(upcoming.getId());
+        assertThat(statusRows(after, region, NoticeStatus.CLOSED)).extracting(NoticeSummaryResponse::id)
+                .containsExactlyInAnyOrder(closing.getId(), staleUpcoming.getId(), closed.getId());
+        assertThat(statusRows(after, region, NoticeStatus.ANNOUNCED)).extracting(NoticeSummaryResponse::id)
+                .containsExactly(announced.getId());
+        var saved = after.findNotices(null, null, null, null, null,
+                null, null, null, null, List.of(closing.getId()), false, false, "LATEST", 0, 10);
+        assertThat(saved.getContent()).extracting(NoticeSummaryResponse::status).containsExactly(NoticeStatus.CLOSED);
+        assertThat(matchingNotices.findById(closing.getId()).orElseThrow().getStatus()).isEqualTo(NoticeStatus.OPEN);
+    }
+
+    private NoticeQueryService queriesAt(Instant instant) {
+        return new NoticeQueryService(matchingNotices, matchingChanges, matchingUnits,
+                Clock.fixed(instant, serviceClock.getZone()));
+    }
+
+    private List<NoticeSummaryResponse> statusRows(NoticeQueryService queries, String region, NoticeStatus status) {
+        return queries.findNotices(null, SupplyType.HAPPY_HOUSING, status, null, region,
+                null, null, null, null, null, false, false, "LATEST", 0, 10).getContent();
+    }
+
+    private SubscriptionNotice rental(String region, NoticeStatus status, LocalDate end) {
+        var notice = new SubscriptionNotice(SourceSystem.MYHOME_PUBLIC_RENTAL, UUID.randomUUID().toString(),
+                HousingCategory.PUBLIC_RENTAL, status, "행복주택 모집");
+        org.springframework.test.util.ReflectionTestUtils.setField(notice, "rentType", "행복주택");
+        org.springframework.test.util.ReflectionTestUtils.setField(notice, "regionCode", region);
+        org.springframework.test.util.ReflectionTestUtils.setField(notice, "applyEndDate", end);
+        entities.persist(notice);
+        return notice;
+    }
 
     @Test @Transactional
     void supplierQualityCountsBlankNamesAndClosedNoticesOncePerSource() {
@@ -121,7 +195,7 @@ abstract class NoticeMatchingContract extends PersistenceSafetyContract {
         assertMatches(criteria(region, null, null, null, null, null), all,
                 apartment, officetel, rentalApartment, rentalOfficetel, publicRental);
 
-        var summary = com.cheongyakone.api.NoticeSummaryResponse.from(rentalApartment.notice());
+        var summary = NoticeSummaryResponse.from(rentalApartment.notice(), LocalDate.now(serviceClock));
         var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
         var json = mapper.readTree(mapper.writeValueAsString(summary));
         assertThat(json.get("rentType").asText()).isEqualTo(" 공공지원 민간임대 ");

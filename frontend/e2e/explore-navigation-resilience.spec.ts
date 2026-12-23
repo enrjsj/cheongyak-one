@@ -116,17 +116,22 @@ for (const failure of [false, true]) test(`탐색 이동: ${failure ? "조회 �
   await expect(page.locator("#notice-results").getByRole("heading", { name: failure ? "공고를 불러오지 못했어요" : "조건에 맞는 공고가 없어요" })).toBeVisible();
 });
 
-test("탐색 정리: 빠른 검색 없이 기존 검색 조건을 유지하고 결과로 이동한다", async ({ page }) => {
+test("탐색 정리: 빠른 검색 없이 기존 검색 조건을 유지하고 결과로 이동한다", async ({ page, hasTouch }) => {
+  await page.clock.setFixedTime(new Date("2026-10-19T03:00:00Z"));
   await page.setViewportSize({ width: 1440, height: 900 });
   const requests = await setup(page);
   await expect(page.locator(".quick-filters")).toHaveCount(0);
   await expect(page.getByText("빠른 검색", { exact: true })).toHaveCount(0);
   await page.getByLabel("청약 검색어", { exact: true }).fill("서울");
   await page.getByLabel("목록 지역 필터", { exact: true }).selectOption("서울");
-  await page.getByRole("button", { name: /청약 필터 열기/ }).click();
+  const opener = page.getByRole("button", { name: /청약 필터 열기/ });
+  await opener.click();
   await page.getByLabel("주택 유형 필터", { exact: true }).selectOption("아파트");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "청약 찾기", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "청약 조건 선택" })).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  const submit = page.getByRole("button", { name: "청약 찾기", exact: true });
+  if (hasTouch) await submit.tap(); else await submit.click();
   await expectResultsVisible(page);
   await expect(page.getByRole("region", { name: "청약 검색 결과", exact: true })).toBeFocused();
   await expect.poll(() => requests.some(url => url.searchParams.get("keyword") === "서울" && url.searchParams.get("region") === "서울" && url.searchParams.get("category") === "APARTMENT")).toBe(true);

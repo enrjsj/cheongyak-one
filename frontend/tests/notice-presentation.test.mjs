@@ -86,3 +86,14 @@ test("price values omit the label and collapse only genuinely identical prices",
   assert.equal(range(undefined, 72000000).priceValue, "최대 7,200만원 · 최소 미확인");
   assert.equal(range(500000000, undefined).priceValue, "5억부터");
 });
+
+test("stale summaries and details expire at Korean midnight while announced and undated records stay intact", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-16T14:59:59Z") });
+  const rental = { housingCategory: "PUBLIC_RENTAL", rentType: "행복주택", status: "OPEN", applyEndDate: "2026-12-16" };
+  assert.equal(toApplication(rental).state, "오늘 마감");
+  t.mock.timers.tick(1000);
+  assert.equal(toApplication(rental).state, "접수 마감");
+  assert.equal(toApplication({ ...rental, status: "UPCOMING" }).status, "CLOSED");
+  assert.equal(toApplication({ ...rental, status: "ANNOUNCED" }).status, "ANNOUNCED");
+  assert.equal(toApplication({ ...rental, applyEndDate: undefined }).status, "OPEN");
+});

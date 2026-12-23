@@ -24,6 +24,7 @@ async function setup(page: Page) {
 
 for (const width of [320, 390, 768, 1440]) test(`탐색 개편 ${width}px: 사진 없이 핵심 정보·미확인 값과 검색 도구를 읽을 수 있다`, async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await page.clock.setFixedTime(new Date('2026-10-09T03:00:00Z'));
   await page.setViewportSize({ width, height: 900 });
   const { writes } = await setup(page);
   const card = page.locator('.application-card').first();

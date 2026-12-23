@@ -74,6 +74,32 @@ class MyHomeApiGatewayTest {
     }
 
     @Test
+    void expiredDeadlineOverridesStaleActiveLabelsButKeepsWinnerAnnouncements() throws Exception {
+        for (String label : java.util.List.of("모집중", "접수중", "접수예정", "당첨자 발표 예정")) {
+            var item = objectMapper.readTree("""
+                    {"pblancId":"1","endDe":"20260813","sttusNm":"%s"}
+                    """.formatted(label));
+            assertThat(gateway.mapItem(item).orElseThrow().status()).isEqualTo(NoticeStatus.CLOSED);
+        }
+        var futureWinner = objectMapper.readTree("""
+                {"pblancId":"1","endDe":"20260813","przwnerPresnatnDe":"20260819","sttusNm":"당첨자 발표"}
+                """);
+        assertThat(gateway.mapItem(futureWinner).orElseThrow().status()).isEqualTo(NoticeStatus.CLOSED);
+        var announced = objectMapper.readTree("""
+                {"pblancId":"1","endDe":"20260813","przwnerPresnatnDe":"20260814","sttusNm":"접수중"}
+                """);
+        assertThat(gateway.mapItem(announced).orElseThrow().status()).isEqualTo(NoticeStatus.ANNOUNCED);
+        var closingToday = objectMapper.readTree("""
+                {"pblancId":"1","beginDe":"20260801","endDe":"20260814","sttusNm":"접수중"}
+                """);
+        assertThat(gateway.mapItem(closingToday).orElseThrow().status()).isEqualTo(NoticeStatus.OPEN);
+        var unknownDeadline = objectMapper.readTree("""
+                {"pblancId":"1","sttusNm":"모집중"}
+                """);
+        assertThat(gateway.mapItem(unknownDeadline).orElseThrow().status()).isEqualTo(NoticeStatus.OPEN);
+    }
+
+    @Test
     void ignoresMissingIdAndUnsafeLinks() throws Exception {
         JsonNode missingId = objectMapper.readTree("{\"pblancNm\":\"ID 없는 공고\"}");
         JsonNode unsafeLink = objectMapper.readTree("""

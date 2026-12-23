@@ -323,7 +323,7 @@ for (const action of ["조건 변경", "대기 취소"]) {
     await button.evaluate(element => { (element as HTMLButtonElement).click(); (element as HTMLButtonElement).click(); });
     await expect(button).toBeDisabled(); expect(await page.evaluate(() => (window as any).__linkCopies.length)).toBe(1);
     if (action === "대기 취소") await page.getByRole("button", { name: "복사 대기 취소" }).click();
-    else await page.getByRole("button", { name: "마감 공고 포함", exact: true }).click();
+    else await statusFilter(page).selectOption("inclusive");
     await expect(button).toBeEnabled();
     await page.evaluate(() => (window as any).__linkCopies[0].reject(new Error("late")));
     await expect(page.getByRole("region", { name: "링크 공유 안내" })).toHaveCount(0);
@@ -1825,12 +1825,13 @@ test("기본 목록은 모집 중·예정 공고를 우선하고 최근 검색�
 
   await expect(statusFilter(page)).toBeVisible();
   await expect(statusFilter(page)).toHaveValue("all");
-  await expect(page.getByRole("button", { name: "마감 공고 포함" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "마감 공고 포함" })).toHaveCount(0);
   await page.getByRole("combobox", { name: "청약 공고 정렬" }).selectOption("PRICE_ASC");
   await page.getByRole("textbox", { name: "청약 검색어" }).fill("서울");
   await page.getByRole("button", { name: /청약 찾기/ }).click();
   await expect(page.getByLabel("최근 검색", { exact: true }).getByRole("button", { name: "최근 검색 적용: 검색어 서울 · 낮은 분양가순", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "마감 공고 포함" }).click();
+  await statusFilter(page).selectOption("inclusive");
+  await expect.poll(() => new URL(page.url()).searchParams.get("includeClosed")).toBe("true");
   await expect(page.getByText(/마감 공고를 포함한 공고/)).toBeVisible();
 });
 
@@ -1908,6 +1909,10 @@ test("모바일에서 긴 건수가 표시되어도 URL의 접수 상태를 복�
   await expect(status).toHaveValue("all");
   await page.keyboard.press("End");
   await expect(status).toBeFocused();
+  await expect(status).toHaveValue("inclusive");
+  await page.keyboard.press("ArrowUp");
+  await expect(status).toHaveValue("closed");
+  await page.keyboard.press("ArrowUp");
   await expect(status).toHaveValue("today");
   await page.keyboard.press("ArrowUp");
   await expect(status).toHaveValue("upcoming");

@@ -1,4 +1,5 @@
 import type { NoticeSummary, PageResponse } from "./api";
+import { koreaToday } from "./noticePresentation.ts";
 /**
  * Render Free 인스턴스가 다시 기동되는 동안에도 같은 탭에서 이미 본 목록을 즉시 보여주기 위한
  * 짧은 수명의 세션 캐시다. 로그인 정보나 상세 공고, 서버 오류 정보는 저장하지 않는다.
@@ -12,9 +13,9 @@ interface CachedNoticePage {
   cachedAt: number;
   page: PageResponse<NoticeSummary>;
 }
-export function noticePageCacheKey(request: Record<string, unknown>): string {
+export function noticePageCacheKey(request: Record<string, unknown>, day = koreaToday()): string {
   return NOTICE_PAGE_CACHE_PREFIX + JSON.stringify(
-    Object.fromEntries(Object.entries(request).sort(([left], [right]) => left.localeCompare(right))),
+    Object.fromEntries(Object.entries({ ...request, day }).sort(([left], [right]) => left.localeCompare(right))),
   );
 }
 export function noticePageStorage(source: { readonly sessionStorage: Storage }): Storage | undefined {

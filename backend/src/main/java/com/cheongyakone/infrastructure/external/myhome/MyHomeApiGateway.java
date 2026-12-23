@@ -175,6 +175,11 @@ class MyHomeApiGateway {
     private NoticeStatus resolveStatus(String statusName, LocalDate start, LocalDate end,
                                        LocalDate winner, LocalDate noticeDate) {
         LocalDate today = LocalDate.now(clock);
+        if (end != null && end.isBefore(today)) {
+            boolean announced = winner != null ? !today.isBefore(winner)
+                    : statusName != null && statusName.contains("당첨") && !statusName.contains("예정");
+            return announced ? NoticeStatus.ANNOUNCED : NoticeStatus.CLOSED;
+        }
         if (start != null && today.isBefore(start)) return NoticeStatus.UPCOMING;
         if (start != null && end != null && !today.isBefore(start) && !today.isAfter(end)) return NoticeStatus.OPEN;
         if (winner != null && !today.isBefore(winner)) return NoticeStatus.ANNOUNCED;
