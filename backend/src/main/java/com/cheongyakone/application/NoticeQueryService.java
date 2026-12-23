@@ -64,26 +64,22 @@ public class NoticeQueryService {
         );
 
         Specification<SubscriptionNotice> specification = searchSpecification(category, supplyType, keyword, region, minPrice, maxPrice, minArea, maxArea);
+        var availability = new NoticeStatusCriteria(LocalDate.now(clock));
         if (status != null) {
-            specification = specification.and(
-                    (root, query, cb) -> cb.equal(root.get("status"), status)
-            );
-        }
-        if (activeOnly && status == null && !endingToday) {
-            specification = specification.and((root, query, cb) -> root.get("status").in(
-                    NoticeStatus.OPEN,
-                    NoticeStatus.UPCOMING
-            ));
+            specification = specification.and(availability.matching(status));
+        } else if (activeOnly && !endingToday) {
+            specification = specification.and(availability.active());
         }
         if (ids != null && !ids.isEmpty()) {
             List<Long> safeIds = ids.stream().filter(id -> id != null && id > 0).distinct().limit(100).toList();
             specification = specification.and((root, query, cb) -> root.get("id").in(safeIds));
         }
         if (endingToday) {
-            specification = specification.and((root, query, cb) -> cb.equal(root.get("applyEndDate"), LocalDate.now(clock)));
+            specification = specification.and(availability.endingToday());
         }
 
-        return noticeRepository.findAll(specification, pageable).map(NoticeSummaryResponse::from);
+        return noticeRepository.findAll(specification, pageable)
+                .map(notice -> NoticeSummaryResponse.from(notice, availability.today()));
     }
 
     private Sort sortFor(String sort) {
@@ -99,13 +95,11 @@ public class NoticeQueryService {
 
     public NoticeSearchFacetsResponse findFacets(HousingCategory category, SupplyType supplyType, String keyword, String region, BigDecimal minPrice, BigDecimal maxPrice, BigDecimal minArea, BigDecimal maxArea) {
         Specification<SubscriptionNotice> base = searchSpecification(category, supplyType, keyword, region, minPrice, maxPrice, minArea, maxArea);
+        var availability = new NoticeStatusCriteria(LocalDate.now(clock));
         long total = noticeRepository.count(base);
-        long endingToday = noticeRepository.count(base.and(
-                (root, query, cb) -> cb.equal(root.get("applyEndDate"), LocalDate.now(clock))));
-        long open = noticeRepository.count(base.and(
-                (root, query, cb) -> cb.equal(root.get("status"), NoticeStatus.OPEN)));
-        long upcoming = noticeRepository.count(base.and(
-                (root, query, cb) -> cb.equal(root.get("status"), NoticeStatus.UPCOMING)));
+        long endingToday = noticeRepository.count(base.and(availability.endingToday()));
+        long open = noticeRepository.count(base.and(availability.matching(NoticeStatus.OPEN)));
+        long upcoming = noticeRepository.count(base.and(availability.matching(NoticeStatus.UPCOMING)));
         return new NoticeSearchFacetsResponse(total, endingToday, open, upcoming);
     }
 
@@ -128,8 +122,9 @@ public class NoticeQueryService {
     }
 
     public NoticeDetailResponse findById(Long id) {
+        LocalDate today = LocalDate.now(clock);
         return noticeRepository.findById(id)
-                .map(notice -> NoticeDetailResponse.from(notice, unitTypeRepository.findAllByNoticeIdOrderBySupplyAreaAscHousingTypeNameAsc(notice.getId()).stream()
+                .map(notice -> NoticeDetailResponse.from(notice, today, unitTypeRepository.findAllByNoticeIdOrderBySupplyAreaAscHousingTypeNameAsc(notice.getId()).stream()
                         .map(com.cheongyakone.api.NoticeUnitTypeResponse::from).toList()))
                 .orElseThrow(() -> new NoticeNotFoundException(id));
     }

@@ -44,12 +44,12 @@ public record NoticeDetailResponse(
         List<NoticeUnitTypeResponse> unitTypes
 ) {
 
-    public static NoticeDetailResponse from(SubscriptionNotice notice, List<NoticeUnitTypeResponse> unitTypes) {
+    public static NoticeDetailResponse from(SubscriptionNotice notice, LocalDate today, List<NoticeUnitTypeResponse> unitTypes) {
         return new NoticeDetailResponse(
                 notice.getId(),
                 notice.getSourceSystem(),
                 notice.getHousingCategory(),
-                notice.getStatus(),
+                notice.statusOn(today),
                 notice.getTitle(),
                 notice.getRegionCode(),
                 notice.getAddress(),

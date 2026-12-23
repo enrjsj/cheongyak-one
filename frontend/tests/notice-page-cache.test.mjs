@@ -163,3 +163,14 @@ test("invalid cached synchronization timestamps are discarded before rendering",
     assert.equal(storage.getItem(key(1)), null);
   }
 });
+
+test("a different Korean day never reuses the previous page or prefetch", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-16T14:59:59Z") });
+  const storage = storageMock();
+  const request = { activeOnly: true, page: 0 };
+  const yesterday = noticePageCacheKey(request);
+  cacheNoticePage(storage, yesterday, page);
+  t.mock.timers.tick(1000);
+  assert.notEqual(noticePageCacheKey(request), yesterday);
+  assert.equal(readCachedNoticePage(storage, noticePageCacheKey(request)), undefined);
+});

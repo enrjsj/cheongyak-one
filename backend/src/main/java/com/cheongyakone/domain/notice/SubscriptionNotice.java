@@ -278,6 +278,15 @@ public class SubscriptionNotice {
         return status;
     }
 
+    /** A stale active snapshot expires after its last application day, even without another sync. */
+    public NoticeStatus statusOn(LocalDate today) {
+        if ((status == NoticeStatus.OPEN || status == NoticeStatus.UPCOMING)
+                && applyEndDate != null && applyEndDate.isBefore(today)) {
+            return NoticeStatus.CLOSED;
+        }
+        return status;
+    }
+
     public String getTitle() {
         return title;
     }

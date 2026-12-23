@@ -29,13 +29,13 @@ public record NoticeSummaryResponse(
         String officialUrl,
         Instant syncedAt
 ) {
-    public static NoticeSummaryResponse from(SubscriptionNotice notice) {
+    public static NoticeSummaryResponse from(SubscriptionNotice notice, LocalDate today) {
         return new NoticeSummaryResponse(
                 notice.getId(),
                 notice.getSourceSystem(),
                 notice.getHousingCategory(),
                 notice.getRentType(),
-                notice.getStatus(),
+                notice.statusOn(today),
                 notice.getTitle(),
                 notice.getBusinessEntityName(),
                 notice.getRegionCode(),

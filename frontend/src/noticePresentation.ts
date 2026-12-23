@@ -1,9 +1,9 @@
 import type { HousingCategory, NoticeSummary, NoticeDetail, NoticeUnitType, NoticeStatus } from "./api";
 import { isHappyHousingNotice, isRentalNotice, noticePriceLabel } from "./noticeSupply.ts";
 
-export type StatusKey = "all" | "today" | "open" | "upcoming";
+export type StatusKey = import("./noticeTools").NoticeFilterStatus;
 export type StateTone = "mint" | "coral" | "blue" | "purple" | "gray";
-export type PresentationStatus = Exclude<StatusKey, "all"> | "announcement" | "closed";
+export type PresentationStatus = Exclude<StatusKey, "all"> | "announcement";
 export type Application = NoticeSummary & {
   state: string;
   stateTone: StateTone;
@@ -234,9 +234,13 @@ export function noticeAttention(notice: NoticeSummary, today = koreaToday()): No
 
 export function toApplication(notice: NoticeSummary): Application {
   const today = koreaToday();
-  const status = statusPresentation(notice.status, notice.applyEndDate);
-  const targetDate = notice.status === "UPCOMING" ? notice.applyStartDate
-    : notice.status === "ANNOUNCED" ? notice.winnerAnnounceDate
+  // Detail dialogs and saved cards can stay open across midnight.
+  const expired = (notice.status === "OPEN" || notice.status === "UPCOMING")
+    && notice.applyEndDate && dateValue(notice.applyEndDate) !== undefined && notice.applyEndDate < today;
+  const effectiveStatus = expired ? "CLOSED" : notice.status;
+  const status = statusPresentation(effectiveStatus, notice.applyEndDate);
+  const targetDate = effectiveStatus === "UPCOMING" ? notice.applyStartDate
+    : effectiveStatus === "ANNOUNCED" ? notice.winnerAnnounceDate
       : notice.applyEndDate;
   const remaining = daysBetween(today, targetDate);
   const reversedPrice = notice.minPrice != null && notice.maxPrice != null && notice.minPrice > notice.maxPrice;
@@ -261,6 +265,7 @@ export function toApplication(notice: NoticeSummary): Application {
   return {
     ...notice,
     ...status,
+    status: effectiveStatus,
     location: notice.address || "공급 위치는 공고문 확인",
     region: regionLabel(notice.regionCode, notice.address),
     type: `${category} · ${sourceName}`,

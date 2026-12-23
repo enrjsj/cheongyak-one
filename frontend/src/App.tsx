@@ -1,8 +1,9 @@
+import { useKoreaToday } from "./useKoreaToday";
 import { Icon, type IconName } from "./Icon";
 import NoticeDetailDialog from "./NoticeDetailDialog";
 import NoticeCardOverview from "./NoticeCardOverview";
 import ExploreFilters from "./ExploreFilters";
-import FilterSelectFields from "./FilterSelectFields";
+import FilterSelectFields, { type FilterSelectProps } from "./FilterSelectFields";
 import { StatusKey, Application, CATEGORY_LABELS, koreaToday, dateValue, daysBetween, formatShortDate, formatChangedAt, weekday, toApplication, noticeAttention } from "./noticePresentation";
 import { FavoriteProgressFilter, FavoriteChecklistKey, FavoriteSortKey, FAVORITE_PROGRESS_LABELS, FAVORITE_PROGRESS_PRIORITY, FAVORITE_APPLICATION_RESULT_LABELS, FAVORITE_APPLICATION_RESULT_PRIORITY, FAVORITE_CHECKLIST_ITEMS, completedChecklistCount, incompleteChecklistLabels, applicationResultFromFilter, resultDueLabel } from "./favoritePresentation";
 import { SourceFreshnessPanel, hasIncompleteUnitTypes } from "./SourceFreshnessPanel";
@@ -117,7 +118,7 @@ import { cacheNoticePage, noticePageCacheKey, noticePageStorage, readCachedNotic
 // 처음 화면에 너무 많은 카드를 만들지 않아 Render Free 기동 뒤의 체감 시간을 줄인다.
 const NOTICE_PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 350;
-const STATUS_KEYS: StatusKey[] = ["all", "today", "open", "upcoming"];
+const PREFETCH_STATUSES: StatusKey[] = ["all", "today", "open", "upcoming"];
 const noticePagePrefetches = new Map<string, ReturnType<typeof fetchNoticePage>>();
 
 const SUPPLY_TYPE_LABELS: Record<SupplyType, string> = {
@@ -131,6 +132,7 @@ const STATUS_LABELS: Record<StatusKey, string> = {
   today: "오늘 마감",
   open: "접수중",
   upcoming: "오픈 예정",
+  closed: "접수마감",
 };
 
 const REGION_ORDER = [
@@ -254,6 +256,7 @@ function formatNoticeSort(sort: NoticeSortKey): string {
 
 export default function Home() {
   const online = useOnlineStatus();
+  const today = useKoreaToday();
   const initialSearch = noticeSearchStateFromSearch(window.location.search);
   const [notices, setNotices] = useState<NoticeSummary[]>([]);
   const [knownNotices, setKnownNotices] = useState<Map<number, NoticeSummary>>(new Map());
@@ -441,7 +444,7 @@ export default function Home() {
   const currentSearchRequest = (statusKey: StatusKey = activeStatus) => ({
     category: categoryValue(category),
     supplyType,
-    status: statusKey === "open" ? "OPEN" as const : statusKey === "upcoming" ? "UPCOMING" as const : undefined,
+    status: statusKey === "open" ? "OPEN" as const : statusKey === "upcoming" ? "UPCOMING" as const : statusKey === "closed" ? "CLOSED" as const : undefined,
     keyword: debouncedQuery,
     region: region === "전체" ? undefined : region,
     minPrice: priceInWon(minPriceManwon),
@@ -460,7 +463,7 @@ export default function Home() {
     ? { ids: [...savedIds], sort: "LATEST" as const, size: NOTICE_PAGE_SIZE }
     : currentSearchRequest();
   // Only changes to the displayed collection reset its pages or pending requests.
-  const listRequestKey = noticePageCacheKey(currentListRequest());
+  const listRequestKey = noticePageCacheKey(currentListRequest(), today);
 
   const currentSearchState = (): NoticeSearchState => ({
     query: query.trim(),
@@ -545,6 +548,17 @@ export default function Home() {
     setLoadRetryPending(false);
   }, [online, listRequestKey, savedOnly]);
 
+  const previousDay = useRef(today);
+  useEffect(() => {
+    if (previousDay.current === today) return;
+    previousDay.current = today;
+    setCachedListShownAt(undefined);
+    setNoticeFacets(undefined);
+    setNotices([]);
+    setNoticeTotal(0);
+    setLoading(online);
+  }, [today, online]);
+
   const retryNoticeLoad = () => {
     if (!online) return;
     automaticLoadRetryCount.current = 0;
@@ -596,7 +610,7 @@ export default function Home() {
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
       controller.abort();
     };
-  }, [online, category, debouncedQuery, facetsVersion, maxArea, maxPriceManwon, minArea, minPriceManwon, region, supplyType]);
+  }, [online, today, category, debouncedQuery, facetsVersion, maxArea, maxPriceManwon, minArea, minPriceManwon, region, supplyType]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -612,7 +626,7 @@ export default function Home() {
         setLoading(false);
         return;
       }
-      const cacheKey = noticePageCacheKey({ ...request, page: 0 });
+      const cacheKey = noticePageCacheKey({ ...request, page: 0 }, today);
       const storage = noticePageStorage(window);
       const cached = savedOnly ? undefined : readCachedNoticePage(storage, cacheKey);
       setLoading(!cached);
@@ -654,9 +668,9 @@ export default function Home() {
 
       // 현재 목록이 성공한 뒤 다른 탭을 미리 읽어 서버 대기 중 요청 경합을 줄인다.
       if (!savedOnly) {
-        STATUS_KEYS.filter((statusKey) => statusKey !== activeStatus).forEach((statusKey) => {
+        PREFETCH_STATUSES.filter((statusKey) => statusKey !== activeStatus).forEach((statusKey) => {
           const prefetchRequest = { ...currentSearchRequest(statusKey), page: 0 };
-          const prefetchCacheKey = noticePageCacheKey(prefetchRequest);
+          const prefetchCacheKey = noticePageCacheKey(prefetchRequest, today);
           if (readCachedNoticePage(storage, prefetchCacheKey) || noticePagePrefetches.has(prefetchCacheKey)) return;
           const prefetch = fetchNoticePage(prefetchRequest);
           noticePagePrefetches.set(prefetchCacheKey, prefetch);
@@ -1018,7 +1032,7 @@ export default function Home() {
   const availableRegions = REGION_ORDER;
   const availableCategories = ["아파트", "오피스텔", "공공임대"];
   const filtered = applications;
-  const knownApplications = useMemo(() => [...knownNotices.values()].map(toApplication), [knownNotices]);
+  const knownApplications = useMemo(() => [...knownNotices.values()].map(toApplication), [knownNotices, today]);
 
   const comparisonNotices = useMemo(() => comparisonIds
     .map((id) => knownApplications.find((item) => item.id === id))
@@ -1131,7 +1145,6 @@ export default function Home() {
         noticeFreshness?.sources?.some(source => !source.configured) ? "수집 미설정 유형 있음" : "",
         noticeFreshness?.sources?.some(hasIncompleteUnitTypes) ? "주택형 자료 확인 필요" : "",
       ].filter(Boolean).join(" · ");
-  const today = koreaToday();
   const [, thisMonth, thisDay] = today.split("-").map(Number);
 
   const scrollToResults = (preserveFocus = false) => {
@@ -1156,12 +1169,16 @@ export default function Home() {
     setMinPriceManwon(""); setMaxPriceManwon(""); setMinArea(""); setMaxArea("");
     setIncludeClosed(false); setActiveStatus("all"); resetVisible();
   };
-  const filterSelectProps = {
-    region, category, supplyType, status: activeStatus, regions: availableRegions, categories: availableCategories,
+  const filterSelectProps: FilterSelectProps = {
+    region, category, supplyType, status: includeClosed ? "inclusive" : activeStatus, regions: availableRegions, categories: availableCategories,
     onRegion: (value: string) => { setRegion(value); resetVisible(); },
     onCategory: (value: string) => { setCategory(value); resetVisible(); },
     onSupply: (value?: SupplyType) => { setSupplyType(value); resetVisible(); },
-    onStatus: (value: StatusKey) => { setActiveStatus(value); if (value !== "all") setIncludeClosed(false); resetVisible(); },
+    onStatus: value => {
+      setActiveStatus(value === "inclusive" ? "all" : value);
+      setIncludeClosed(value === "inclusive");
+      resetVisible();
+    },
   };
   const resetSearchConditions = () => {
     setSearchUndo({ before: currentSearchState(), after: { query: "", status: "all", includeClosed: false, sort: sortKey } });
@@ -1178,7 +1195,7 @@ export default function Home() {
     ...(minPriceManwon || maxPriceManwon ? [{ key: "price", label: `예산: ${minPriceManwon || "0"}–${maxPriceManwon || "제한 없음"}만원`, clear: () => { setMinPriceManwon(""); setMaxPriceManwon(""); } }] : []),
     ...(minArea || maxArea ? [{ key: "area", label: `면적: ${minArea || "0"}–${maxArea || "제한 없음"}㎡`, clear: () => { setMinArea(""); setMaxArea(""); } }] : []),
     ...(includeClosed ? [{ key: "closed", label: "마감 공고 포함", clear: () => setIncludeClosed(false) }] : []),
-    ...(activeStatus !== "all" ? [{ key: "status", label: `상태: ${statuses.find(status => status.key === activeStatus)?.label}`, clear: () => setActiveStatus("all") }] : []),
+    ...(activeStatus !== "all" ? [{ key: "status", label: `상태: ${STATUS_LABELS[activeStatus]}`, clear: () => setActiveStatus("all") }] : []),
   ];
   const conditionResets: Record<string, Partial<NoticeSearchState>> = {
     query: { query: "" }, region: { region: undefined }, category: { category: undefined },
@@ -1193,9 +1210,8 @@ export default function Home() {
     event.preventDefault();
     setDebouncedQuery(query);
     setLoadVersion((version) => version + 1);
-    setActiveStatus("all");
     setSavedOnly(false);
-    rememberSearch({ ...currentSearchState(), status: "all" });
+    rememberSearch(currentSearchState());
     resetVisible();
     scrollToResults();
   };
@@ -1778,7 +1794,7 @@ export default function Home() {
     setAnswers([]);
   };
 
-  const detailApplication = selected ? (selectedDetail ? toApplication(selectedDetail) : selected) : null;
+  const detailApplication = selected ? toApplication(selectedDetail ?? selected) : null;
   const detailUnitRange = {
     minPrice: priceInWon(minPriceManwon), maxPrice: priceInWon(maxPriceManwon),
     minArea: areaSearchValue(minArea), maxArea: areaSearchValue(maxArea),
@@ -1915,7 +1931,7 @@ export default function Home() {
               <div>
                 <span className="section-kicker">{savedOnly ? "나의 청약 보관함" : "FIND YOUR NEXT HOME"}</span>
                 <h2>{savedOnly ? "관심 청약" : "모집공고"}</h2>
-                <p className="result-summary" aria-live="polite">{loading ? "실제 공고를 불러오는 중" : savedOnly && (favoriteKeyword.trim() || favoriteProgressFilter !== "ALL") ? `불러온 ${notices.length}건 중 조건에 맞는 공고 ${visible.length}건` : `${includeClosed && activeStatus === "all" ? "마감 공고를 포함한" : "조건에 맞는"} 공고 ${noticeTotal}건`}</p>
+                <p className="result-summary" aria-live="polite">{loading ? "실제 공고를 불러오는 중" : savedOnly && (favoriteKeyword.trim() || favoriteProgressFilter !== "ALL") ? `불러온 ${notices.length}건 중 조건에 맞는 공고 ${visible.length}건` : `${!savedOnly && includeClosed ? "마감 공고를 포함한" : !savedOnly && activeStatus === "closed" ? "접수마감" : "조건에 맞는"} 공고 ${noticeTotal}건`}</p>
               </div>
               <div className="section-actions">
                 {(!savedOnly || membersPublic) && <label className="sort-control">
@@ -1937,7 +1953,6 @@ export default function Home() {
                     </select>
                   )}
                 </label>}
-                {!savedOnly && <button className={`closed-notice-toggle ${includeClosed ? "selected" : ""}`} type="button" onClick={() => { setIncludeClosed((value) => !value); setActiveStatus("all"); resetVisible(); }} aria-pressed={includeClosed}>마감 공고 포함</button>}
                 {savedOnly && savedNotices.length > 0 && <button className="calendar-button" type="button" onClick={() => downloadCalendar(savedNotices, "cheongyak-saved.ics")}><Icon name="calendar" /> 관심 일정 저장</button>}
                 {savedOnly && savedNotices.length > 0 && <button className="calendar-button" type="button" onClick={() => setFavoriteCalendarOpen(true)}><Icon name="calendar" /> 전체 일정 보기</button>}
                 {savedOnly && member && savedNotices.length > 0 && <button className="calendar-button" type="button" disabled={!trackerWrites.ready || trackerWrites.pending.size > 0} title="서버에 저장된 기록을 내려받습니다" onClick={downloadFavoriteResults}>내 기록 CSV</button>}
@@ -2265,7 +2280,7 @@ export default function Home() {
             <p className="price-help filter-supply-help">행복주택은 임대 공급에 포함됩니다. 분양은 임대를 제외한 아파트·오피스텔 청약 공고입니다.</p>
             <div className="filter-group"><h3>공고 금액 예산 <small>(만원 · 주택형 가격대 기준)</small></h3><RangeFilter presets={[{ label: "3억 이하", min: "", max: "30000" }, { label: "5억 이하", min: "", max: "50000" }, { label: "10억 이하", min: "", max: "100000" }]} key={`price-${rangeResetVersion}`} label="예산" unit="만원" limit={1000000} min={minPriceManwon} max={maxPriceManwon} placeholders={["예: 30000", "예: 60000"]} onInvalid={setPriceInvalid} onChange={(min, max) => { setMinPriceManwon(min); setMaxPriceManwon(max); resetVisible(); }} /><p className="price-help">주택형별 최고 공고 금액이 예산 안에 있는 공고를 보여줍니다. 임대보증금·월 임대료·분양전환 조건은 공식 공고문을 확인하세요. 주택형 정보가 없으면 공고 가격 범위로 확인하며, 가격 미확인 공고는 제외됩니다.</p></div>
             <div className="filter-group"><h3>공급면적 <small>(㎡ · 주택형 기준)</small></h3><RangeFilter presets={[{ label: "60㎡ 이하", min: "", max: "60" }, { label: "85㎡ 이하", min: "", max: "85" }, { label: "100㎡ 이상", min: "100", max: "" }]} key={`area-${rangeResetVersion}`} label="면적" unit="㎡" limit={1000} min={minArea} max={maxArea} placeholders={["예: 59", "예: 84"]} onInvalid={setAreaInvalid} onChange={(min, max) => { setMinArea(min); setMaxArea(max); resetVisible(); }} /><p className="price-help">예산도 지정하면 같은 주택형이 예산과 면적을 모두 만족해야 합니다. 면적 데이터가 없는 공고는 제외됩니다.</p></div>
-            {membersPublic && <div className="search-preference-box">
+            {membersPublic && activeStatus !== "closed" && <div className="search-preference-box">
               <div><b>내 맞춤 검색조건</b><span>지역·유형·예산·상태·정렬을 계정에 저장합니다.</span></div>
               {member ? (
                 <>

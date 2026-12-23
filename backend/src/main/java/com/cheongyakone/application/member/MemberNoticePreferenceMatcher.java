@@ -1,6 +1,7 @@
 package com.cheongyakone.application.member;
 
 import com.cheongyakone.application.NoticeMatchCriteria;
+import com.cheongyakone.application.NoticeStatusCriteria;
 import com.cheongyakone.domain.member.MemberSearchPreference;
 import com.cheongyakone.domain.member.MemberSavedSearchProfile;
 import com.cheongyakone.domain.member.SearchPreferenceStatus;
@@ -21,30 +22,31 @@ final class MemberNoticePreferenceMatcher {
                 preference.getHousingCategory(), preference.getSupplyType(), preference.getRegion(),
                 won(preference.getMinPriceManwon()), won(preference.getMaxPriceManwon()),
                 preference.getMinArea(), preference.getMaxArea()).specification();
-        specification = switch (preference.getStatus()) {
-            case TODAY -> specification.and((root, query, cb) -> cb.equal(root.get("applyEndDate"), today));
-            case OPEN -> specification.and((root, query, cb) -> cb.equal(root.get("status"), NoticeStatus.OPEN));
-            case UPCOMING -> specification.and((root, query, cb) -> cb.equal(root.get("status"), NoticeStatus.UPCOMING));
-            case ALL -> specification.and((root, query, cb) -> root.get("status").in(NoticeStatus.OPEN, NoticeStatus.UPCOMING));
+        var availability = new NoticeStatusCriteria(today);
+        Specification<SubscriptionNotice> status = switch (preference.getStatus()) {
+            case TODAY -> availability.endingToday();
+            case OPEN -> availability.matching(NoticeStatus.OPEN);
+            case UPCOMING -> availability.matching(NoticeStatus.UPCOMING);
+            case ALL -> availability.active();
         };
-        return specification.and((root, query, cb) -> cb.or(cb.isNull(root.get("applyEndDate")),
-                cb.greaterThanOrEqualTo(root.get("applyEndDate"), today)));
+        return specification.and(status);
     }
 
     static boolean matches(SubscriptionNotice notice, MemberSavedSearchProfile profile, LocalDate today,
                            List<SubscriptionNoticeUnitType> unitTypes) {
         var criteria = new NoticeMatchCriteria(profile.getHousingCategory(), profile.getSupplyType(), profile.getRegion(),
                 won(profile.getMinPriceManwon()), won(profile.getMaxPriceManwon()), profile.getMinArea(), profile.getMaxArea());
-        return criteria.matches(notice, unitTypes) && matchesStatus(notice, profile.getStatus(), today)
-                && (notice.getApplyEndDate() == null || !notice.getApplyEndDate().isBefore(today));
+        return criteria.matches(notice, unitTypes) && matchesStatus(notice, profile.getStatus(), today);
     }
 
     private static boolean matchesStatus(SubscriptionNotice notice, SearchPreferenceStatus status, LocalDate today) {
+        NoticeStatus effective = notice.statusOn(today);
+        if (effective != NoticeStatus.OPEN && effective != NoticeStatus.UPCOMING) return false;
         return switch (status) {
             case TODAY -> today.equals(notice.getApplyEndDate());
-            case OPEN -> notice.getStatus() == NoticeStatus.OPEN;
-            case UPCOMING -> notice.getStatus() == NoticeStatus.UPCOMING;
-            case ALL -> notice.getStatus() == NoticeStatus.OPEN || notice.getStatus() == NoticeStatus.UPCOMING;
+            case OPEN -> effective == NoticeStatus.OPEN;
+            case UPCOMING -> effective == NoticeStatus.UPCOMING;
+            case ALL -> true;
         };
     }
 

@@ -3,7 +3,11 @@ import type { NoticeSummary, NoticeDetail } from "./api";
 import { areaSearchValue } from "./rangeFilterTools.ts";
 
 export type NoticeSortKey = "LATEST" | "DEADLINE" | "APPLY_START" | "WINNER_ANNOUNCEMENT" | "PRICE_ASC" | "SUPPLY_DESC";
-export type NoticeFilterStatus = "all" | "today" | "open" | "upcoming";
+export type NoticeFilterStatus = "all" | "today" | "open" | "upcoming" | "closed";
+
+function normalizeStatus(value: unknown): NoticeFilterStatus {
+  return value === "open" || value === "upcoming" || value === "today" || value === "closed" ? value : "all";
+}
 export type NoticeFilterCategory = "APARTMENT" | "PUBLIC_RENTAL" | "OFFICETEL";
 export type NoticeFilterSupplyType = "SALE" | "PUBLIC_RENTAL" | "HAPPY_HOUSING";
 
@@ -56,7 +60,7 @@ export function noticeUrl(currentUrl: string, noticeId?: number): string {
 /** 공유 URL의 검색 조건을 허용 목록과 길이 제한에 맞춰 복원한다. */
 export function noticeSearchStateFromSearch(search: string): NoticeSearchState {
   const params = new URLSearchParams(search);
-  const statusValue = params.get("status");
+  const status = normalizeStatus(params.get("status"));
   const categoryValue = params.get("category");
   const supplyTypeValue = params.get("supplyType");
   const minPriceManwon = positiveInteger(params.get("minPriceManwon"));
@@ -65,9 +69,7 @@ export function noticeSearchStateFromSearch(search: string): NoticeSearchState {
   const maxArea = areaSearchValue(params.get("maxArea") ?? "");
   return {
     query: (params.get("q") ?? "").trim().slice(0, 100),
-    status: (["today", "open", "upcoming"] as const).includes(statusValue as "today" | "open" | "upcoming")
-      ? statusValue as NoticeFilterStatus
-      : "all",
+    status,
     region: (params.get("region") ?? "").trim().slice(0, 30) || undefined,
     category: (["APARTMENT", "PUBLIC_RENTAL", "OFFICETEL"] as const).includes(categoryValue as NoticeFilterCategory)
       ? categoryValue as NoticeFilterCategory
@@ -79,7 +81,7 @@ export function noticeSearchStateFromSearch(search: string): NoticeSearchState {
     ...(maxPriceManwon ? { maxPriceManwon } : {}),
     ...(minArea ? { minArea } : {}),
     ...(maxArea ? { maxArea } : {}),
-    includeClosed: params.get("includeClosed") === "true",
+    includeClosed: status === "all" && params.get("includeClosed") === "true",
     sort: isNoticeSortKey(params.get("sort")) ? params.get("sort") as NoticeSortKey : "LATEST",
   };
 }
@@ -97,7 +99,7 @@ export function noticeSearchUrl(currentUrl: string, state: NoticeSearchState): s
     ["maxPriceManwon", state.maxPriceManwon ? String(state.maxPriceManwon) : undefined],
     ["minArea", state.minArea ? String(state.minArea) : undefined],
     ["maxArea", state.maxArea ? String(state.maxArea) : undefined],
-    ["includeClosed", state.includeClosed ? "true" : undefined],
+    ["includeClosed", state.status === "all" && state.includeClosed ? "true" : undefined],
     ["sort", state.sort === "LATEST" ? undefined : state.sort],
   ];
   for (const [name, value] of values) {
@@ -115,7 +117,7 @@ function normalizeNoticeSearchState(value: unknown): NoticeSearchState | undefin
   if (!value || typeof value !== "object") return undefined;
   const state = value as Partial<NoticeSearchState>;
   if (state.sort !== undefined && !isNoticeSortKey(state.sort)) return undefined;
-  const status = ["all", "today", "open", "upcoming"].includes(state.status ?? "") ? state.status as NoticeFilterStatus : "all";
+  const status = normalizeStatus(state.status);
   const category = ["APARTMENT", "PUBLIC_RENTAL", "OFFICETEL"].includes(state.category ?? "") ? state.category as NoticeFilterCategory : undefined;
   const supplyType = ["SALE", "PUBLIC_RENTAL", "HAPPY_HOUSING"].includes(state.supplyType ?? "") ? state.supplyType as NoticeFilterSupplyType : undefined;
   const minPriceManwon = typeof state.minPriceManwon === "number" && Number.isSafeInteger(state.minPriceManwon) && state.minPriceManwon > 0 ? state.minPriceManwon : undefined;
@@ -132,7 +134,7 @@ function normalizeNoticeSearchState(value: unknown): NoticeSearchState | undefin
     ...(maxPriceManwon ? { maxPriceManwon } : {}),
     ...(minArea ? { minArea } : {}),
     ...(maxArea ? { maxArea } : {}),
-    includeClosed: state.includeClosed === true,
+    includeClosed: status === "all" && state.includeClosed === true,
     sort: state.sort ?? "LATEST",
   };
 }
