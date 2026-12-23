@@ -594,14 +594,27 @@ test("최근 검색: 저장소 실패는 화면 삭제와 영구 삭제를 구�
   await expect(page.getByText(/새로고침하면 다시 나타날 수 있습니다/)).toBeVisible();
 });
 
-test("조건 되돌리기: 전체 초기화 후 URL과 모든 조건을 복원한다", async ({ page }) => {
+for (const [statusQuery, selected] of [
+  ["includeClosed=true&status=upcoming", "upcoming"],
+  ["includeClosed=true", "inclusive"],
+  ["status=closed", "closed"],
+]) test(`조건 되돌리기: 전체 초기화 후 URL과 모든 조건을 복원한다 (${selected})`, async ({ page }) => {
   await mockPublicApi(page);
-  await page.goto("/?q=강남&region=서울&category=OFFICETEL&supplyType=SALE&minPriceManwon=100&maxPriceManwon=200&minArea=20&maxArea=30&includeClosed=true&status=upcoming&sort=DEADLINE");
-  const original = [...new URL(page.url()).searchParams.entries()].sort();
+  const path = `/?q=강남&region=서울&category=OFFICETEL&supplyType=SALE&minPriceManwon=100&maxPriceManwon=200&minArea=20&maxArea=30&${statusQuery}&sort=DEADLINE`;
+  await page.goto(path);
+  const filter = page.getByLabel("목록 접수 상태 필터", { exact: true });
+  const expected = new URL(path, page.url()).searchParams;
+  // A specific status takes precedence over the legacy includeClosed flag.
+  if (selected === "upcoming") expected.delete("includeClosed");
+  const original = [...expected.entries()].sort();
+  await expect(filter).toHaveValue(selected);
+  await expect.poll(() => [...new URL(page.url()).searchParams.entries()].sort()).toEqual(original);
   await page.getByRole("button", { name: "검색 조건 전체 초기화", exact: true }).click();
   await expect(page.getByLabel("청약 검색어", { exact: true })).toHaveValue("");
+  await expect(filter).toHaveValue("all");
   await page.getByRole("button", { name: "검색 조건 되돌리기", exact: true }).click();
   await expect.poll(() => [...new URL(page.url()).searchParams.entries()].sort()).toEqual(original);
+  await expect(filter).toHaveValue(selected);
   await expect(page.getByLabel("청약 검색어", { exact: true })).toHaveValue("강남");
   await expect(page.getByRole("button", { name: "검색 조건 되돌리기", exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "청약 검색 결과", exact: true })).toBeFocused();
@@ -782,6 +795,7 @@ for (const width of [320, 1280]) {
 
 test('맞춤청약 품질: 적용한 저장 조건·공고 정보·누락값·기준 불일치를 구분한다', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 850 });
+  await page.clock.setFixedTime(new Date('2026-10-09T03:00:00Z'));
   await mockPersonalization(page);
   let mismatch = false;
   await page.route('**/members/me/recommendations', route => route.fulfill({ json: {
@@ -803,8 +817,13 @@ test('맞춤청약 품질: 적용한 저장 조건·공고 정보·누락값·�
   await expect(missing).toContainText('미확인');
   await expect(missing).not.toContainText('0원');
   await expect(panel.getByText(/추천 정렬 참고 95점/)).not.toBeVisible();
-  await panel.getByText(notice.title + ' 추천 이유', { exact: true }).click();
-  await expect(panel.getByText(/당첨 확률이나 청약 가점이 아닙니다/).first()).toBeVisible();
+  const summary = panel.getByText(notice.title + ' 추천 이유', { exact: true });
+  const disclosure = panel.locator('details').filter({ hasText: notice.title + ' 추천 이유' });
+  await summary.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  if (testInfo.project.use.hasTouch) await summary.tap();
+  else await summary.click();
+  await expect(disclosure).toHaveJSProperty('open', true);
+  await expect(disclosure.getByText(/추천 정렬 참고 95점.*당첨 확률이나 청약 가점이 아닙니다/)).toBeVisible();
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await panel.screenshot({ path: testInfo.outputPath('recommendation-quality.png') });
   mismatch = true;
